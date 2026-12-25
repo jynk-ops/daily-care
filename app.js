@@ -399,7 +399,7 @@ async function addByAI(questionID, items) {
   const lines = [], ids = []
   const match = x => db.products.find(p => p.id === x.existing) ?? db.products.find(p => !p.isPlaceholder && same(p.name) === same(x.name)) ?? db.products.find(p => p.isPlaceholder && p.category === x.category && ['cleanser', 'sunscreen'].includes(x.category))
   const known = p => p && !p.isPlaceholder && db.ingredients.some(i => i.productID === p.id)
-  busy = `正在查${items.filter(x => !known(match(x))).map(x => `「${x.name}」`).join('、')}的成分，大約 10 到 40 秒`
+  busy = `正在查${items.filter(x => !known(match(x))).map(x => `「${x.name}」`).join('、')}的成分，可能要等 1 分鐘`
   render()
   const results = await Promise.all(items.map(x => known(match(x)) ? null : G.lookup(aiKey(), x).then(found => ({ found }), e => ({ error: e.message, blocked: e.kind === 'blocked' }))))
   for (const [n, x] of items.entries()) {
@@ -535,7 +535,7 @@ function productSheet(p) {
   const fill = (name, category, items) => { if (name && !f.name.trim()) f.name = name; if (category && !p) f.category = category; f.text = items.join(', '); f.source = 'web'; f.checked = f.fine = false }
   const busy = { text: '' }
   const run = (text, work) => async () => { busy.text = text; busy.draw(); try { await work() } catch (e) { await say(e.message) } finally { busy.text = ''; busy.draw() } }
-  const search = run('正在查成分，大約 10 到 40 秒', async () => { if (!f.name.trim()) throw new Error('請先填品名。'); const r = await G.lookup(aiKey(), { name: f.name.trim(), english: p && f.name.trim() === p.name ? p.englishName : '' }); if (!r) throw new Error('查不到這項產品的成分。\n請改用「拍成分表」。'); fill('', '', r.ingredients); toast(`找到 ${r.ingredients.length} 項成分`) })
+  const search = run('正在查成分，可能要等 1 分鐘', async () => { if (!f.name.trim()) throw new Error('請先填品名。'); const r = await G.lookup(aiKey(), { name: f.name.trim(), english: p && f.name.trim() === p.name ? p.englishName : '' }); if (!r) throw new Error('查不到這項產品的成分。\n請改用「拍成分表」。'); fill('', '', r.ingredients); toast(`找到 ${r.ingredients.length} 項成分`) })
   const scan = async () => { const img = await pickImage(); if (img) await run('正在讀包裝', async () => { const r = await G.readLabel(aiKey(), img.full); if (!r.ingredients.length) throw new Error('照片上看不到成分表。\n請拍包裝背面，靠近一點再試。'); fill(r.name, r.category, r.ingredients); f.source = 'ocr'; toast(`讀到 ${r.ingredients.length} 項成分`) })() }
   return sheet(p ? '更新成分' : '新增保養品', p?.isPlaceholder ? `補上你在用的${p.category === 'sunscreen' ? '防曬' : '產品'}` : '照包裝填品名和成分', draw => {
     const warn = h('div', {}), look = () => { const n = C.parseIngredients(f.text).map(x => x.name), t = [...C.tagsOf(n)].filter(C.needsCare).map(x => C.TAG[x]); warn.replaceChildren(...[n.length && note(`讀到 ${n.length} 項成分。`), t.length && h('p', { class: 'note warm' }, `乾燥敏感肌要留意：${t.join('、')}`), C.needsSplitting(n) && h('p', { class: 'note warm' }, '有一項成分太長，可能少了逗號。\n請對照包裝補上。')].filter(Boolean)) }

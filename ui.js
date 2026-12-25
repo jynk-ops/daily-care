@@ -64,10 +64,10 @@ export const stepper = (t, v, set, { unit = '顆', step = 1, min = 0, max = 30, 
 export const yesNo = (t, v, set) => h('div', { class: 'row' }, h('span', { class: 'grow' }, t), chip('沒有', v === false, () => set(v === false ? null : false), `${t}沒有`), chip('有', v === true, () => set(v === true ? null : true), `${t}有`))
 
 // ---------- 對話框 ----------
-function modal(title, body, buttons, extra) {
+export function modal(title, body, buttons, extra) {
   return new Promise(resolve => {
     const end = v => { box.close(); box.remove(); resolve(v) }
-    const box = h('dialog', { class: 'modal', 'aria-label': title, oncancel: e => { e.preventDefault(); end(null) } }, h('h2', {}, title), body && para(body), extra, h('div', { class: 'pair' }, buttons.map(([t, v, cls]) => btn(t, () => end(typeof v === 'function' ? v() : v), cls))))
+    const box = h('dialog', { class: 'modal', 'aria-label': title, oncancel: e => { e.preventDefault(); end(null) } }, h('h2', {}, title), body && para(body), extra, h('div', { class: buttons.length > 2 ? 'stack' : 'pair' }, buttons.map(([t, v, cls]) => btn(t, () => end(typeof v === 'function' ? v() : v), cls))))
     document.body.append(box)
     box.showModal()
   })
@@ -93,10 +93,12 @@ export function askPassword(title, body, twice) {
 /** 整頁的填寫畫面。build 每次重畫都會呼叫；save 丟出錯誤時不關閉。 */
 export function sheet(title, subtitle, build, save, saveText = '儲存') {
   return new Promise(resolve => {
-    const main = h('div', { class: 'page' }), end = v => { box.close(); box.remove(); resolve(v) }
-    const draw = () => { const y = main.scrollTop; main.replaceChildren(h('header', { class: 'title' }, h('h1', {}, title), subtitle && h('p', { class: 'note' }, subtitle)), ...build(draw).flat(9).filter(Boolean)); main.scrollTop = y }
+    const main = h('div', { class: 'page', tabindex: '-1', autofocus: true }), end = v => { box.close(); box.remove(); resolve(v) }
+    const draw = () => { const y = main.scrollTop; main.replaceChildren(h('header', { class: 'title' }, h('h1', {}, title), subtitle && h('p', { class: 'note' }, subtitle)), ...build(draw, end).flat(9).filter(Boolean)); main.scrollTop = y }
     const go = btn(saveText, async () => { go.disabled = true; try { if (await save() !== false) end(true) } catch (e) { await say(e.message) } finally { go.disabled = false } })
-    const box = h('dialog', { class: 'sheet', 'aria-label': title, oncancel: e => { e.preventDefault(); end(false) } }, main, h('footer', { class: 'pair' }, btn(save ? '取消' : '關閉', () => end(false), 'quiet'), save && go))
+    const box = h('dialog', { class: 'sheet', 'aria-label': title, oncancel: e => { e.preventDefault(); end(false) } }, 
+      // 上下都有儲存，鍵盤打開或畫面被擋住時也按得到。
+      h('div', { class: 'sheet-top' }, link(save ? '取消' : '關閉', () => end(false)), save && link(saveText, () => go.click(), 'strong')), main, save && h('footer', {}, go))
     draw()
     document.body.append(box)
     box.showModal()

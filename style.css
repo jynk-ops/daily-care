@@ -85,7 +85,9 @@ nav.tabs { display: flex; background: var(--card); padding: 6px 4px calc(env(saf
 dialog { border: 0; padding: 0; color: var(--ink); } dialog::backdrop { background: rgb(0 0 0 / .45); }
 .modal { width: min(360px, calc(100vw - 40px)); background: var(--card); border-radius: 20px; padding: 20px; max-height: 85dvh; overflow: auto; } .modal[open] { display: flex; flex-direction: column; gap: 14px; }
 .sheet { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; background: var(--bg); margin: 0; } .sheet[open] { display: flex; flex-direction: column; }
-.sheet footer { padding: 10px 16px calc(env(safe-area-inset-bottom) + 12px); width: 100%; max-width: 640px; margin: 0 auto; }
+.sheet-top { display: flex; justify-content: space-between; width: 100%; max-width: 640px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 4px) 12px 4px; flex: none; } .sheet-top .link { padding: 0 8px; } .sheet-top .strong { background: var(--accent); color: var(--on); font-weight: 600; border-radius: 99px; padding: 0 18px; min-height: 44px; }
+.sheet .page { padding-top: 8px; outline: none; } .stack { display: flex; flex-direction: column; gap: 10px; }
+.sheet footer { flex: none; padding: 10px 16px calc(env(safe-area-inset-bottom) + 12px); width: 100%; max-width: 640px; margin: 0 auto; }
 .chart { width: 100%; height: auto; display: block; } .chart text { font-size: 15px; fill: var(--soft); } .chart .ink { fill: var(--ink); }
 .grid { stroke: var(--inset); stroke-width: 1; } .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; } .dot, .fill { fill: var(--accent); }
 .face { position: relative; width: 230px; height: 290px; border-radius: 50%; background: var(--inset); margin: 0 auto; }
@@ -102,3 +104,4 @@ dialog { border: 0; padding: 0; color: var(--ink); } dialog::backdrop { backgrou
 .steps { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 10px; }
 .big { width: 84px; height: 84px; border-radius: 20px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.saved { display: flex; align-items: center; gap: 6px; color: var(--accent); font-size: 15px; font-weight: 600; } .saved .icon { width: 20px; height: 20px; }

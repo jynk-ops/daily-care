@@ -57,12 +57,12 @@ async function key(password, salt) {
   const raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey'])
   return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ROUNDS }, raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
 }
-/** 檔案內容：識別字、亂數、加密後的紀錄和照片。密碼不在裡面。 */
+/** 檔案內容：識別字、亂數、加密後的紀錄和照片。備份密碼和 AI 金鑰不在裡面。 */
 export async function makeBackup(db, password) {
   if ([...password].length < 8) throw new Error('密碼至少要 8 個字。')
   const files = [], blobs = []
   for (const n of await photoNames()) { const b = new Uint8Array(await loadPhoto(n)); files.push([n, b.length]); blobs.push(b) }
-  const { backupPassword, ...settings } = db.settings
+  const { backupPassword, ai, ...settings } = db.settings
   const head = new TextEncoder().encode(JSON.stringify({ format: 1, createdAt: nowStamp(), db: { ...db, settings }, files }))
   const size = new Uint8Array(4)
   new DataView(size.buffer).setUint32(0, head.length)

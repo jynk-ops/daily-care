@@ -36,7 +36,7 @@ export const percent = x => `${Math.round(x * 100)}%`
 export const SLOT = { morning: '早晨保養', evening: '晚間保養' }
 export const CATEGORY = { cleanser: '溫和清潔', acidCleanser: '含酸清潔', toner: '化妝水', serum: '精華', moisturizer: '乳液', sunscreen: '防曬', acid: '酸類', exfoliant: '去角質', mask: '面膜', other: '其他' }
 export const STATUS = { active: '正常使用', patchTest: '局部測試', paused: '暫停使用', needsIngredients: '待確認成分', adverse: '有不良反應', finished: '已用完', expired: '已過期' }
-export const SOURCE = { label: '包裝標示', official: '品牌官方', ocr: '拍照辨識，待校正', user: '手動輸入' }
+export const SOURCE = { label: '包裝標示', official: '品牌官方', ocr: '拍照辨識，待校正', user: '手動輸入', web: '成分網站，待校正' }
 export const AREA = { forehead: '額頭', nose: '鼻子', leftCheek: '左臉', rightCheek: '右臉', chin: '下巴' }
 export const ACNE = { closed: '細小顆粒', black: '黑頭', inflamed: '紅腫', pustule: '有膿頭', deep: '深層硬塊' }
 export const ALARM = { breathing: '呼吸困難或喉嚨緊', faceSwelling: '嘴唇、眼皮或臉部突然腫起', spreading: '紅腫快速擴散', fever: '皮膚紅腫又發燒', severePain: '劇烈疼痛', eyeInvolved: '紅腫靠近或影響眼睛', newScar: '疤痕變多', persistentPain: '疼痛持續沒有好轉' }
@@ -351,6 +351,8 @@ export function violations(plan, s) {
 }
 
 const inPlan = (s, p) => s.steps.some(st => st.productIDs.includes(p.id))
+/** 這一段保養現在實際會用到這項產品。 */
+export const usedIn = (s, slot, p) => s.plan[slot].some(st => st.productIDs.find(id => { const x = s.product(id); return !!x && usabilityIssues(x, s).length === 0 }) === p.id)
 
 /** 檢查一項變更能不能提出。回傳擋下的原因，null 代表通過。 */
 export function blockReason(c, s) {
@@ -401,7 +403,10 @@ export function blockReason(c, s) {
     }
     case 'add_product': case 'resume_product': {
       if (!p) return '沒有指定產品'
-      if (p.status === 'active' && inPlan(s, p)) return `${p.name}已經在計畫裡`
+      // exact 是使用者在「今日」指定要加在早晨或晚間。
+      if (c.exact && usedIn(s, c.slot, p)) return `${p.name}已經在${SLOT[c.slot]}裡`
+      if (c.exact && p.category === 'sunscreen' && c.slot === 'evening') return '防曬只排在早上'
+      if (!c.exact && p.status === 'active' && inPlan(s, p)) return `${p.name}已經在計畫裡`
       if (p.category === 'mask' && usabilityIssues(p, s).length === 0) return `${p.name}已經可以使用`
       // 乳液、防曬、清潔用完或停用時，換上可用的一款不算加產品。
       const steps = p.category === 'sunscreen' ? s.plan.morning : s.plan.evening
@@ -413,7 +418,8 @@ export function blockReason(c, s) {
       if (p.status === 'adverse' || s.reactions.some(r => r.productID === p.id && r.severity >= 3)) return `${p.name}有不良反應紀錄`
       if (['expired', 'finished'].includes(p.status)) return `${p.name}目前是${STATUS[p.status]}`
       if (!p.toleranceConfirmed) return `${p.name}要先完成局部測試`
-      if (replacing) return null
+      // 已經在另一段保養用的產品，不算新加的。
+      if (replacing || (c.exact && p.status === 'active' && inPlan(s, p))) return null
       const v = last(s.versions, x => ['add_product', 'resume_product', 'start_acid'].includes(x.change?.action) && x.withdrawnOn == null)
       return v && daysSince(s.day, v.effectiveDay) < 7 ? '7 天內才加過產品，一次只加一種' : null
     }
@@ -739,9 +745,9 @@ export function newPlan(change, s) {
       plan.title = `加入${x.name}`
       if (x.category === 'mask') break // 面膜是偶爾用，不放進每天的步驟。
       const put = slot => {
-        const steps = plan[slot]
+        const steps = plan[slot], same = BASIC.includes(x.category) && steps.find(st => st.category === x.category)
+        if (c.exact && same) same.productIDs = same.productIDs.filter(id => id !== x.id)
         if (steps.some(st => st.productIDs.includes(x.id))) return
-        const same = BASIC.includes(x.category) && steps.find(st => st.category === x.category)
         if (same) { same.productIDs.unshift(x.id); return }
         const at = steps.findIndex(st => st.category === 'moisturizer')
         steps.splice(at < 0 ? steps.length : at, 0, { id: `${slot}-${x.id}`, category: x.category, productIDs: [x.id], optional: true, instruction: x.howToUse || '取少量使用，有不適就停用。' })
@@ -992,6 +998,12 @@ const AI_RULES = `你是個人肌膚管理助理，用台灣繁體中文回答�
 安全優先。使用者乾燥敏感，有刺激反應時只能減少，不能加酸或加新產品。
 不要求完全不吃某類食物。
 每項建議都要寫原因、依據哪些紀錄、可信度、可能風險、觀察幾天、什麼情況要停止、怎樣算有效。`
+
+/** 使用者關掉「附上膚況摘要」時用這個，只有規則和公開知識。 */
+export function promptWithoutRecords(question, s, sources = []) {
+  const hits = matchKnowledge(question, sources, 4), noAcid = !assess(s).acidAllowed
+  return [AI_RULES, `今天是 ${s.day}。`, '使用者沒有提供膚況紀錄。一般保養問題直接回答，需要紀錄才能判斷時才說明。', noAcid ? '安全規則的結論，不能違反：今天不適合用酸。' : '', ...hits.map(k => `- ${k.publisher}：${k.summary.replaceAll('\n', '')}`)].filter(Boolean).join('\n')
+}
 
 /** 不含處方、懷孕狀況、備註和照片。 */
 export function promptForAI(question, s, sources = []) {

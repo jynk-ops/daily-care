@@ -28,6 +28,27 @@ export function toggleExtraUse(db, day, productID, hour) {
   else db.usages.push(snapOf(db, day).usage(day, hour < 15 ? 'morning' : 'evening', productID))
 }
 
+/** 在早晨或晚間多用了一項計畫外的產品。再按一次就取消。 */
+export function toggleExtra(db, day, slot, productID) {
+  const id = `${day}-${slot}-${productID}`
+  if (db.usages.some(u => u.id === id)) {
+    db.usages = db.usages.filter(u => u.id !== id)
+    db.completions = db.completions.filter(c => !(c.day === day && c.slot === slot && c.productID === productID))
+  } else db.usages.push(snapOf(db, day).usage(day, slot, productID))
+}
+/** 把一項產品排進早晨或晚間的每日步驟。fine 代表使用者剛確認以前用過沒有不適。 */
+export function addToSlot(db, day, slot, id, fine) {
+  const p = find(db, id)
+  if (fine) p.toleranceConfirmed = true
+  const s = snapOf(db, day)
+  if (fine && C.usedIn(s, slot, p)) return
+  C.applyChange(db, { title: `加入${p.name}`, reason: `你在「今日」加到${C.SLOT[slot]}。`, observeDays: 14, stopCondition: '刺痛、搔癢或泛紅就停用', successCriteria: '14 天沒有刺激反應', change: { action: 'add_product', productID: id, slot, exact: true } }, s, '你', true)
+}
+export function removeFromSlot(db, day, slot, id) {
+  const p = find(db, id)
+  C.applyChange(db, { title: `拿掉${p.name}`, reason: `你在「今日」從${C.SLOT[slot]}拿掉。`, observeDays: 14, stopCondition: '', successCriteria: '膚況維持穩定', change: { action: 'remove_step', productID: id, slot } }, snapOf(db, day), '你', true)
+}
+
 export function saveLog(db, log, life, sleep) {
   put(db.logs, { ...log, updatedAt: C.nowStamp() }, 'day')
   if (life.stress != null || life.exerciseMinutes != null || life.period != null) put(db.lifestyles, life, 'day')
@@ -87,15 +108,16 @@ export function finishPatchTest(db, day, id) {
   else setStatus(db, day, id, 'active')
 }
 /** 新增或更新成分。成分改過就要重新核對。回傳產品編號。 */
-export function saveProduct(db, id, { name, category, text }) {
+export function saveProduct(db, id, { name, category, text, source = 'user', english }) {
   if (!name.trim()) throw new Error('請先填品名。')
   const old = id && find(db, id)
   const p = old ?? { id: C.newID(), englishName: '', purpose: '', howToUse: '', caution: '', toleranceConfirmed: false, frequency: '', areas: '', pauseReason: '' }
   if (old?.isPlaceholder) p.caution = ''
   Object.assign(p, { name: name.trim(), category, isPlaceholder: false, ingredientsConfirmed: false, status: 'needsIngredients' })
+  if (english && !p.englishName) p.englishName = english
   if (!old) db.products.push(p)
   db.ingredients = db.ingredients.filter(i => i.productID !== p.id)
-  C.parseIngredients(text).forEach((x, order) => db.ingredients.push({ id: C.newID(), productID: p.id, name: x.name, concentration: x.concentration, order, source: 'user' }))
+  C.parseIngredients(text).forEach((x, order) => db.ingredients.push({ id: C.newID(), productID: p.id, name: x.name, concentration: x.concentration, order, source }))
   return p.id
 }
 export function deleteProduct(db, day, id) {
@@ -143,6 +165,27 @@ export function ask(db, day, q) {
   db.chat.push({ ...base, id: C.newID(), fromUser: true, text: q }, { ...base, id: C.newID(), fromUser: false, text: a.text, evidence: a.evidence })
   if (db.chat.length > 400) db.chat = db.chat.slice(-400)
 }
+/** 問 AI 時先存問題，回答來了再補上。 */
+export function askAI(db, day, q) {
+  const id = C.newID()
+  db.chat.push({ id, day, at: C.nowStamp(), fromUser: true, text: q })
+  if (db.chat.length > 400) db.chat = db.chat.slice(-400)
+  return id
+}
+const byRule = (q, s) => { const r = C.answer(q, s); return r.text.startsWith(C.NEEDS_AI) ? { text: '這一題規則沒辦法回答，要等 AI 能用時再問。', evidence: [] } : r }
+/** AI 的回答要先過安全規則。沒過就改用規則的答案。 */
+export function answerAI(db, day, questionID, text, extra = {}) {
+  const i = db.chat.findIndex(m => m.id === questionID)
+  if (i < 0) return
+  const s = snapOf(db, day), q = db.chat[i].text, why = extra.byApp ? null : C.checkPasted(text, s), base = { id: C.newID(), day, at: C.nowStamp(), fromUser: false }
+  db.chat.splice(i + 1, 0, why ? { ...base, ...byRule(q, s), notice: 'Gemini 的回答不符合安全規則，所以改用規則回答。' } : { ...base, text, evidence: [], model: extra.byApp ? undefined : 'Gemini', productIDs: extra.productIDs, byApp: extra.byApp })
+}
+/** AI 沒有回答成功時，用規則回答。 */
+export function answerByRule(db, day, questionID, notice) {
+  const i = db.chat.findIndex(m => m.id === questionID)
+  if (i >= 0) db.chat.splice(i + 1, 0, { id: C.newID(), day, at: C.nowStamp(), fromUser: false, ...byRule(db.chat[i].text, snapOf(db, day)), notice })
+}
+
 /** 存貼回來的 AI 回答。不符合安全規則就不存。 */
 export function savePasted(db, day, q, text) {
   const t = text.trim(), why = t ? C.checkPasted(t, snapOf(db, day)) : '請先貼上 AI 的回答。'

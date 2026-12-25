@@ -3,7 +3,8 @@ import * as C from './core.js'
 import * as A from './actions.js'
 import * as S from './store.js'
 import * as M from './media.js'
-import { h, spaced, svg, icon, catIcon, card, tint, head, note, para, tag, flow, btn, link, pair, info, chip, more, segment, toggle, field, select, level, stepper, yesNo, say, confirmBox, askPassword, sheet, lineChart, barChart } from './ui.js'
+import * as G from './ai.js'
+import { h, spaced, svg, icon, catIcon, card, tint, head, note, para, tag, flow, btn, link, pair, info, chip, more, segment, toggle, field, select, level, stepper, yesNo, say, confirmBox, modal, askPassword, sheet, lineChart, barChart } from './ui.js'
 
 const app = document.getElementById('app')
 const onPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
@@ -24,13 +25,21 @@ function change(fn, files) {
   // 照片還在存的時候，先用手上的內容顯示。
   for (const [k, v] of Object.entries(files?.put ?? {})) urls.set(k, URL.createObjectURL(new Blob([v], { type: 'image/jpeg' })))
   refresh()
+  saving++
+  showSaved()
   queue = queue.then(() => files ? S.saveWithPhotos(draft, files.put, files.remove) : S.saveState(draft)).catch(async () => {
     db = await S.loadState().catch(() => db)
     refresh()
     say('剛才的內容沒有存成功。\n請看手機的儲存空間夠不夠，再試一次。')
-  })
+    return false
+  }).then(ok => { saving--; if (ok !== false) savedAt = new Date(); showSaved() })
   return out ?? true
 }
+/** 讓使用者看得到有沒有存好。 */
+let saving = 0, savedAt = null
+const savedText = () => (saving ? '正在儲存' : savedAt ? `已自動儲存，${String(savedAt.getHours()).padStart(2, '0')}:${String(savedAt.getMinutes()).padStart(2, '0')}` : '紀錄都存好了')
+function showSaved() { for (const el of document.querySelectorAll('.saved span')) el.textContent = savedText() }
+const savedLine = () => h('p', { class: 'saved', role: 'status' }, icon('check'), h('span', {}, savedText()))
 function refresh() {
   if (db.profile) { snap = C.Snapshot.load(db, today()); routine = C.buildRoutine(snap) }
   render()
@@ -140,7 +149,7 @@ async function importFile() {
 const MODE_ICON = { acidNight: 'moon', stop: 'alert', repair: 'leaf', stable: 'leaf' }
 function todayPage() {
   const r = routine, day = today()
-  return ['今日', C.display(day), careCard(r.safety), openReactions(), modeCard(r), snap.today ? logSummary() : btn('回報今天的膚況', () => logSheet(day)), !db.logs.length && todo(), slotCard('morning'), slotCard('evening'), db.logs.length > 0 && todo(), skipped(r), lifeCard(), backupCard()]
+  return ['今日', C.display(day), careCard(r.safety), openReactions(), modeCard(r), snap.today ? logSummary() : btn('回報今天的膚況', () => logSheet(day)), !db.logs.length && todo(), slotCard('morning'), slotCard('evening'), db.logs.length > 0 && todo(), skipped(r), lifeCard(), dayCard(), backupCard()]
 }
 function careCard(r) {
   if (r.care === C.CARE.none) return null
@@ -174,8 +183,57 @@ function slotCard(slot) {
   const items = routine[slot], done = items.filter(i => isDone(slot, i)).length, left = items.filter(i => i.category !== 'acid' && !isDone(slot, i)).length
   return card(h('div', { class: 'row' }, icon(slot === 'morning' ? 'sun' : 'moon', 'icon lead'), h('h2', { class: 'grow' }, C.SLOT[slot]), h('span', { class: 'note' }, `${done} 項，共 ${items.length} 項`)),
     h('div', { class: 'dots', 'aria-hidden': 'true' }, items.map((_, i) => h('i', { class: i < done ? 'on' : '' }))),
-    items.map(i => { const on = isDone(slot, i); return h('div', { class: 'step' }, thumb(snap.product(i.productID) ?? i), h('div', { class: 'grow' }, h('p', { class: 'text bold' }, i.name + (i.optional ? '（可省略）' : '')), note(i.instruction)), h('button', { class: 'tick' + (on ? ' on' : ''), 'aria-pressed': String(on), 'aria-label': `${on ? '取消打卡' : '打卡'}，${i.name}`, onclick: () => change(d => A.toggleStep(d, today(), slot, i)) }, h('i', {}, on && icon('check')))) }),
-    left > 1 && btn('全部完成', () => change(d => A.completeAll(d, today(), slot)), 'quiet'))
+    items.map(i => { const on = isDone(slot, i); return h('div', { class: 'step' }, thumb(snap.product(i.productID) ?? i), h('div', { class: 'grow' }, h('p', { class: 'text bold' }, i.name + (i.optional ? '（可省略）' : '')), note(i.instruction), i.optional && link('拿掉', () => takeOut(slot, i))), h('button', { class: 'tick' + (on ? ' on' : ''), 'aria-pressed': String(on), 'aria-label': `${on ? '取消打卡' : '打卡'}，${i.name}`, onclick: () => change(d => A.toggleStep(d, today(), slot, i)) }, h('i', {}, on && icon('check')))) }),
+    extras(slot, items).map(p => h('div', { class: 'step' }, thumb(p), h('div', { class: 'grow' }, h('p', { class: 'text bold' }, p.name), h('p', { class: 'note' + (snap.isStrong(p) ? ' warm' : '') }, snap.isStrong(p) ? '今天另外用的，含酸類或刺激性成分' : '今天另外用的')), h('button', { class: 'tick on', 'aria-pressed': 'true', 'aria-label': `取消打卡，${p.name}`, onclick: () => change(d => A.toggleExtra(d, today(), slot, p.id)) }, h('i', {}, icon('check'))))),
+    left > 1 && btn('全部完成', () => change(d => A.completeAll(d, today(), slot))),
+    routine.mode !== 'stop' && btn('加入保養品', () => pickProduct(slot), 'quiet'))
+}
+/** 今天這一段另外用、不在步驟裡的產品。 */
+const extras = (slot, items) => snap.usages.filter(u => u.day === snap.day && u.slot === slot && !items.some(i => i.productID === u.productID)).map(u => snap.product(u.productID)).filter(Boolean)
+const inSlot = (slot, p) => routine[slot].some(i => i.productID === p.id) || extras(slot, routine[slot]).some(x => x.id === p.id)
+/** 為什麼還不能每天用。空的代表可以。 */
+function whyNotDaily(slot, p) {
+  if (snap.isStrong(p)) return '含酸類或刺激性成分，只能記今天用過'
+  if (p.category === 'mask') return '面膜是偶爾用，只記今天用過'
+  if (!p.ingredientsConfirmed) return '成分還沒確認'
+  if (!p.toleranceConfirmed) return '還沒確認用了沒有不適'
+  return C.blockReason({ action: 'add_product', productID: p.id, slot, exact: true }, snap)
+}
+async function pickProduct(slot) {
+  const all = snap.products.filter(p => !p.isPlaceholder && !['finished', 'adverse'].includes(p.status) && statusOf(p) !== 'expired' && !inSlot(slot, p)), ready = [], rest = []
+  for (const p of all) { const why = whyNotDaily(slot, p); (why ? rest : ready).push([p, why]) }
+  let chosen = null
+  const row = end => ([p, why]) => rowLink(p.name, () => { chosen = p; end(true) }, thumb(p), why ?? C.CATEGORY[p.category])
+  await sheet(`加到${C.SLOT[slot]}`, '選一項你有的保養品', (_, end) => [
+    ready.length && card(head('可以每天用'), ready.map(row(end))), rest.length && card(head('要先確認，或只記今天'), rest.map(row(end))),
+    !all.length && card(note('你的保養品都已經在這裡了。')), btn('新增保養品', () => { chosen = 'new'; end(true) }, 'quiet')])
+  if (chosen === 'new') { await productSheet(null); return false }
+  return chosen ? place(slot, chosen) : false
+}
+/** 把產品放進早晨或晚間。不能每天用時說明原因，也可以只記今天用過。 */
+async function place(slot, p) {
+  const name = C.SLOT[slot], why = whyNotDaily(slot, p), once = ['只記今天用過', 'once', 'quiet'], cancel = ['取消', null, 'quiet']
+  if (inSlot(slot, p)) { await say(`${p.name}已經在${name}裡。`); return false }
+  let pick
+  if (snap.isStrong(p)) pick = await modal(p.name, '含酸類或刺激性成分，不能排進每天的步驟。\n還沒用的話，請先不要用。\n今天已經用了就記下來，之後的安排會避開。', [cancel, ['今天用過了', 'once']])
+  else if (p.category === 'mask') pick = await modal(p.name, `面膜是偶爾用，不會每天排。${p.ingredientsConfirmed ? '' : '\n成分還沒確認，皮膚不穩時先不要敷。'}`, [cancel, ['今天用過了', 'once']])
+  else if (!p.ingredientsConfirmed) pick = await modal(p.name, '成分還沒確認，不能每天排。\n先對照包裝確認成分，或只記今天用過。', [['確認成分', 'fix'], once, cancel])
+  else if (!p.toleranceConfirmed) pick = await modal(p.name, '這項產品以前用過嗎？\n用過沒有不適，才會每天排。', [['用過，沒有不適', 'fine'], ['還沒用過', 'new', 'quiet'], once, cancel])
+  else if (why) pick = await modal('現在不能每天排', `${why}。`, [cancel, ['只記今天用過', 'once']])
+  else pick = await modal(`加到${name}`, `${p.name}之後每天都會出現在${name}。${['cleanser', 'moisturizer', 'sunscreen'].includes(p.category) ? `\n會取代目前的${C.CATEGORY[p.category]}。` : ''}`, [['每天都用', 'daily'], once, cancel])
+  if (pick === 'fix') { await productSheet(p); return false }
+  if (pick === 'new') { if (p.status !== 'patchTest') change(d => A.setStatus(d, today(), p.id, 'patchTest')); await say(`先做 ${C.RULE.patchTestDays} 天局部測試。\n擦在手肘內側或下顎，每天同一處，沒有發紅、發癢或腫起，再加進來。`); go('product', p.id); return false }
+  const ok = pick === 'once' ? change(d => A.toggleExtra(d, today(), slot, p.id)) : pick ? change(d => A.addToSlot(d, today(), slot, p.id, pick === 'fine')) : false
+  if (ok) toast(`已加到${name}`)
+  return !!ok
+}
+async function takeOut(slot, i) {
+  if (await confirmBox(`從${C.SLOT[slot]}拿掉？`, `${i.name}之後不會再出現在${C.SLOT[slot]}。\n到「歷史策略」可以撤回。`, '拿掉')) change(d => A.removeFromSlot(d, today(), slot, i.productID))
+}
+/** 一天的總結，讓使用者知道不用再按儲存。 */
+function dayCard() {
+  const count = slot => { const items = routine[slot]; const n = items.filter(i => isDone(slot, i)).length; return !n ? '還沒開始' : n === items.length ? '全部完成' : `完成 ${n} 項` }
+  return card(head('今天的紀錄'), h('div', { class: 'trio' }, info('膚況', snap.today ? '已回報' : '還沒回報'), info('早晨', count('morning')), info('晚間', count('evening'))), savedLine(), note('打卡、喝水和加入的保養品，按了就會存，不用另外按儲存。'))
 }
 function skipped(r) {
   const seen = new Set(), list = r.skipped.filter(x => !seen.has(x.name) && seen.add(x.name))
@@ -300,27 +358,120 @@ function history_() {
 // ---------- AI 助理 ----------
 const SAMPLES = ['今天適合擦酸嗎？', '我的膚況比上個月好嗎？', '哪個保養品可能不適合我？', '今天可以敷面膜嗎？', '為什麼最近下巴一直長痘痘？', '我需要買新的保養品嗎？', '最近的飲食有值得注意的地方嗎？', '為什麼調整了我的保養程序？']
 function chatPage() {
-  return ['AI 助理', '這裡用規則回答，也能整理好給 AI', segment(['對話', '分析和建議'], view.talk, i => { view.talk = i; render() }), ...(view.talk ? analysis() : talk())]
+  return ['AI 助理', aiOn() ? '由 Gemini 回答，安全規則會再檢查一次' : '還沒接上 AI，目前照規則回答', segment(['對話', '分析和建議'], view.talk, i => { view.talk = i; render() }), ...(view.talk ? analysis() : talk())]
 }
-function send(q) {
+const REVIEW = '請比較最近兩週，說明膚況變化，並提出下一週最多 3 項建議。'
+const aiOn = () => !!db?.settings.ai?.key, aiKey = () => db.settings.ai.key
+let busy = null
+/** 送出問題。緊急狀況不等 AI，直接用規則回答。 */
+async function send(q, again) {
   const t = q.trim()
   if (!t) return
+  if (busy) { toast('上一題還在處理'); return }
   view.draft = ''
   scrolls.tab2 = 0
-  change(d => A.ask(d, today(), t))
-  app.querySelector('.page').scrollTop = 0
+  const top = () => { const p = app.querySelector('.page'); if (p) p.scrollTop = 0 }
+  if (!aiOn() || C.careMessageFor(t)) { change(d => { if (again) A.answerByRule(d, today(), again); else A.ask(d, today(), t) }); top(); return }
+  const records = db.settings.ai.records
+  busy = '正在想'
+  const id = again ?? change(d => { d.copies = [...d.copies, { day: today(), text: records ? `問題和膚況摘要：${t}` : `只有問題：${t}` }].slice(-50); return A.askAI(d, today(), t) })
+  render()
+  top()
+  try {
+    const at = db.chat.findIndex(m => m.id === id), old = db.chat.slice(0, at).filter(m => m.day === today()).slice(-6)
+    while (old.length && !old[0].fromUser) old.shift()
+    const r = await G.think(aiKey(), { prompt: records ? C.promptForAI(t, snap, sources) : C.promptWithoutRecords(t, snap, sources), products: snap.products.filter(p => !p.isPlaceholder), history: [...old.map(m => ({ ...m, text: C.withoutPrivateNotes(m.text) })), { fromUser: true, text: t }] })
+    if (r.intent === 'add_products' && r.products.length) await addByAI(id, r.products)
+    else if (r.intent === 'add_to_routine' && snap.product(r.productID)) {
+      const done = []
+      for (const slot of r.slot === 'both' ? ['morning', 'evening'] : [r.slot === 'morning' ? 'morning' : 'evening']) if (await place(slot, snap.product(r.productID))) done.push(C.SLOT[slot])
+      const name = snap.product(r.productID)?.name ?? '這項產品'
+      change(d => A.answerAI(d, today(), id, done.length ? `${name}已經加到${done.join('和')}。` : `${name}沒有加進去，保養步驟維持原樣。`, { byApp: true, productIDs: [r.productID] }))
+    } else if (r.reply) change(d => A.answerAI(d, today(), id, r.reply))
+    else throw new Error('Gemini 這次沒有回答。')
+  } catch (e) { change(d => A.answerByRule(d, today(), id, `${e.message}\n先用規則回答。`)) }
+  busy = null
+  render()
+}
+const same = t => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+/** 逐項查成分並加進清單。成分沒有對照包裝前，不會排進保養步驟。 */
+async function addByAI(questionID, items) {
+  const lines = [], ids = []
+  const match = x => db.products.find(p => p.id === x.existing) ?? db.products.find(p => !p.isPlaceholder && same(p.name) === same(x.name)) ?? db.products.find(p => p.isPlaceholder && p.category === x.category && ['cleanser', 'sunscreen'].includes(x.category))
+  const known = p => p && !p.isPlaceholder && db.ingredients.some(i => i.productID === p.id)
+  busy = `正在查${items.filter(x => !known(match(x))).map(x => `「${x.name}」`).join('、')}的成分，大約 10 到 40 秒`
+  render()
+  const results = await Promise.all(items.map(x => known(match(x)) ? null : G.lookup(aiKey(), x).then(found => ({ found }), e => ({ error: e.message, blocked: e.kind === 'blocked' }))))
+  for (const [n, x] of items.entries()) {
+    const old = match(x)
+    if (known(old)) { lines.push(`${old.name}已經在清單裡，沒有重複加入。`); ids.push(old.id); continue }
+    const { found, error, blocked } = results[n] ?? {}, name = old && !old.isPlaceholder ? old.name : x.name
+    const id = change(d => A.saveProduct(d, old?.id, { name, category: old && !old.isPlaceholder ? old.category : x.category, text: found?.ingredients.join(', ') ?? '', source: 'web', english: x.english }))
+    if (typeof id !== 'string') continue
+    ids.push(id)
+    const care = found ? [...C.tagsOf(found.ingredients)].filter(C.needsCare).map(t => C.TAG[t]) : []
+    lines.push(found ? `已加入${name}。\n查到 ${found.ingredients.length} 項成分，網站上的品名是 ${found.title}。${care.length ? `\n乾燥敏感肌要留意：${care.join('、')}。` : ''}` : error ? `已加入${name}，但成分還沒查到。\n${error}${blocked ? '' : '\n點下面的產品，可以再按「用品名查」。'}` : `已加入${name}，但網站上沒有這項產品的成分。\n點下面的產品，再用「拍成分表」補上。`)
+  }
+  lines.push('對照包裝確認成分後，才會排進保養步驟。')
+  change(d => A.answerAI(d, today(), questionID, lines.join('\n\n'), { byApp: true, productIDs: [...new Set(ids)] }))
+}
+/** 拍包裝，直接讀出品名和成分。 */
+async function addByPhoto() {
+  if (busy) { toast('上一題還在處理'); return }
+  const img = await pickImage()
+  if (!img) return
+  busy = '正在讀包裝'
+  render()
+  try {
+    const r = await G.readLabel(aiKey(), img.full)
+    if (!r.name && !r.ingredients.length) throw new Error('照片上看不到品名和成分。\n請靠近一點，再拍一次。')
+    const name = r.name || '還沒命名的產品', old = db.products.find(p => !p.isPlaceholder && same(p.name) === same(name))
+    if (old && db.ingredients.some(i => i.productID === old.id)) throw new Error(`${old.name}已經在清單裡。\n要改成分，請到「保養品」點開它。`)
+    change(d => {
+      const id = A.saveProduct(d, old?.id, { name, category: r.category, text: r.ingredients.join(', '), source: 'ocr' })
+      A.answerAI(d, today(), A.askAI(d, today(), '拍包裝加入產品'), `已加入${name}。\n${r.ingredients.length ? `讀到 ${r.ingredients.length} 項成分，請對照包裝確認。` : '照片上沒有成分表，請再拍包裝背面補上。'}`, { byApp: true, productIDs: [id] })
+    })
+  } catch (e) { await say(e.message) }
+  busy = null
+  render()
 }
 function askBar() {
-  const box = h('textarea', { rows: 1, value: view.draft, placeholder: '輸入問題', 'aria-label': '輸入問題', oninput: e => { view.draft = e.target.value; box.style.height = 'auto'; box.style.height = `${Math.min(box.scrollHeight, 130)}px` } })
-  return h('div', { class: 'ask' }, box, btn('送出', () => send(view.draft)))
+  const box = h('textarea', { rows: 1, value: view.draft, placeholder: aiOn() ? '輸入問題或產品名稱' : '輸入問題', 'aria-label': '輸入問題', oninput: e => { view.draft = e.target.value; box.style.height = 'auto'; box.style.height = `${Math.min(box.scrollHeight, 130)}px` } })
+  return h('div', { class: 'ask' }, box, btn('送出', () => send(view.draft), '', !!busy))
 }
 function talk() {
-  const pairs = [], chips = SAMPLES.map(q => chip(q, false, () => send(q)))
+  const pairs = [], chips = [aiOn() && chip('拍包裝加入產品', false, addByPhoto), ...SAMPLES.map(q => chip(q, false, () => send(q)))].filter(Boolean)
   for (const m of db.chat.slice(-60)) m.fromUser ? pairs.push([m]) : pairs.at(-1)?.push(m)
-  return [pairs.length ? h('div', { class: 'scroll' }, chips) : card(head('可以這樣問'), flow(chips)),
+  return [!aiOn() && card(head('接上免費的 AI'), note('接上 Google Gemini 後，打產品名稱就能查成分並加入，也能聊你的膚況。'), btn('接上 AI', () => go('ai'))),
+    busy && tint('sage', h('p', { class: 'text bold', role: 'status' }, `${busy}⋯`)),
+    pairs.length ? h('div', { class: 'scroll' }, chips) : card(head(aiOn() ? '可以這樣說' : '可以這樣問'), aiOn() && note('例如「幫我加入某牌的保濕乳液」，或「把化妝水加到晚間保養」。'), flow(chips)),
     // 最新的放最上面，不用捲到底。
-    ...pairs.reverse().flatMap(([q, a]) => [h('p', { class: 'mine' }, q.text), a && card(para(a.text), a.evidence?.length ? more(`參考了 ${a.evidence.length} 筆紀錄`, ...keep(a.id), a.evidence.map(note)) : null,
-      note(a.model ? '你從外部 AI 貼上的回答。\nApp 只檢查過安全規則，沒有核對數字。' : '規則整理，不是 AI 回答'), !a.model && btn('複製給 AI', () => aiSheet(q.text), 'quiet'))]).filter(Boolean)]
+    ...pairs.reverse().flatMap(([q, a], n) => [h('p', { class: 'mine' }, q.text), a ? card(para(a.text), a.evidence?.length ? more(`參考了 ${a.evidence.length} 筆紀錄`, ...keep(a.id), a.evidence.map(note)) : null,
+      (a.productIDs ?? []).map(id => snap.product(id)).filter(Boolean).map(p => rowLink(p.name, () => (p.ingredientsConfirmed ? go('product', p.id) : productSheet(p)), thumb(p), p.ingredientsConfirmed ? C.STATUS[p.status] : '點這裡確認成分')),
+      a.notice && h('p', { class: 'note warm' }, a.notice),
+      !a.byApp && note(a.model === 'Gemini' ? 'Gemini 的回答，可能有錯。\n已檢查安全規則，數字請以「肌膚」的紀錄為準。' : a.model ? '你從外部 AI 貼上的回答。\nApp 只檢查過安全規則，沒有核對數字。' : '規則整理，不是 AI 回答'), !aiOn() && !a.model && btn('複製給 AI', () => aiSheet(q.text), 'quiet'))
+      : !(busy && n === 0) && card(note('這一題沒有回答完。'), btn('再問一次', () => send(q.text, q.id), 'quiet'))]).filter(Boolean)]
+}
+/** 貼上金鑰和同意傳送。 */
+function aiPage() {
+  const ai = db.settings.ai
+  form ??= { key: '', records: ai?.records ?? true }
+  const terms = note('會送出你打的問題、產品清單，以及肌膚特質、膚況、飲食和睡眠的摘要。\n查成分時送出品名，拍包裝時送出那張照片。\n不會送肌膚照片、備註、處方和懷孕狀況，除非你自己打在問題裡。')
+  const google = h('p', { class: 'note warm' }, '免費版的內容，Google 會用來改進產品，也可能有人工審閱。\nGoogle 建議不要送敏感或個人資料。')
+  if (ai?.key) return ['AI 設定', 'Google Gemini 免費版，使用中',
+    card(head('送出的內容'), toggle('附上膚況摘要', ai.records, v => change(d => { d.settings.ai.records = v })), note('關掉之後只送問題和產品清單，回答就不會參考你的膚況。'), terms, google),
+    card(head('金鑰'), note('只存在這支手機，不會放進備份檔。\n換手機時要重新貼上。'), btn('移除金鑰', async () => { if (await confirmBox('要移除金鑰嗎？', '之後會改用規則回答，紀錄不受影響。', '移除', true)) { form = null; change(d => { delete d.settings.ai }) } }, 'danger'))]
+  return ['AI 設定', '接上 Google Gemini 免費版',
+    card(head('1. 拿到免費金鑰'), note('用個人的 Google 帳號登入，按「Create API key」，再複製金鑰。\n不用綁信用卡。'), h('a', { class: 'btn quiet', href: 'https://aistudio.google.com/apikey', target: '_blank', rel: 'noopener noreferrer' }, '打開 Google AI Studio')),
+    card(head('2. 貼上金鑰'), field('金鑰', form.key, v => { form.key = v }, { type: 'password' }), note('金鑰只存在這支手機，不會放進程式或備份檔。')),
+    card(head('3. 確認送出的內容'), toggle('附上膚況摘要', form.records, v => { form.records = v }), terms, google),
+    btn('同意並接上', async e => {
+      const b = e.currentTarget, key = form.key.trim()
+      if (!key) { say('請先貼上金鑰。'); return }
+      b.disabled = true
+      b.textContent = '正在確認金鑰'
+      try { await G.checkKey(key); const records = form.records; form = null; change(d => { d.settings.ai = { key, records, consentAt: C.nowStamp() } }); toast('已接上 AI') } catch (x) { b.disabled = false; b.textContent = '同意並接上'; say(x.message) }
+    })]
 }
 /** 先讓使用者看到會複製什麼，再複製。 */
 async function aiSheet(q) {
@@ -340,7 +491,7 @@ function analyze(kind) { const m = change(d => A.analyze(d, today(), kind)); if 
 function analysis() {
   return [pair(btn('分析這週', () => analyze('weekly')), btn('分析這個月', () => analyze('monthly'), 'quiet')),
     !db.analyses.length && card(note('還沒有分析。\n連續記錄一週後，就能看出變化。')),
-    btn('複製這週紀錄給 AI', () => aiSheet('請比較最近兩週，說明膚況變化，並提出下一週最多 3 項建議。'), 'quiet'),
+    aiOn() ? btn('請 AI 分析', () => { view.talk = 0; send(REVIEW) }, 'quiet') : btn('複製這週紀錄給 AI', () => aiSheet(REVIEW), 'quiet'),
     ...db.analyses.slice(-12).reverse().flatMap(a => [card(head(`${C.short(a.day)} ${C.KIND[a.kind]}`, tag('規則', 'mute')), para(a.summary), a.watchNext.length ? note(`接下來追蹤：${a.watchNext.join('、')}`) : null, a.limits.length ? more('這次的限制', ...keep(`l${a.id}`), a.limits.map(note)) : null, note('規則整理，不是 AI 分析')), ...a.recommendations.map(r => adviceCard(a, r))])]
 }
 function adviceCard(a, r) {
@@ -381,10 +532,17 @@ function productPage(id) {
 function productSheet(p) {
   const list = p ? db.ingredients.filter(i => i.productID === p.id).sort((a, b) => a.order - b.order) : []
   const f = { name: p && !p.isPlaceholder ? p.name : '', category: p?.category ?? 'serum', text: list.map(i => i.name + (i.concentration ? ` (${i.concentration})` : '')).join(', '), checked: false, fine: false }
+  const fill = (name, category, items) => { if (name && !f.name.trim()) f.name = name; if (category && !p) f.category = category; f.text = items.join(', '); f.source = 'web'; f.checked = f.fine = false }
+  const busy = { text: '' }
+  const run = (text, work) => async () => { busy.text = text; busy.draw(); try { await work() } catch (e) { await say(e.message) } finally { busy.text = ''; busy.draw() } }
+  const search = run('正在查成分，大約 10 到 40 秒', async () => { if (!f.name.trim()) throw new Error('請先填品名。'); const r = await G.lookup(aiKey(), { name: f.name.trim(), english: p && f.name.trim() === p.name ? p.englishName : '' }); if (!r) throw new Error('查不到這項產品的成分。\n請改用「拍成分表」。'); fill('', '', r.ingredients); toast(`找到 ${r.ingredients.length} 項成分`) })
+  const scan = async () => { const img = await pickImage(); if (img) await run('正在讀包裝', async () => { const r = await G.readLabel(aiKey(), img.full); if (!r.ingredients.length) throw new Error('照片上看不到成分表。\n請拍包裝背面，靠近一點再試。'); fill(r.name, r.category, r.ingredients); f.source = 'ocr'; toast(`讀到 ${r.ingredients.length} 項成分`) })() }
   return sheet(p ? '更新成分' : '新增保養品', p?.isPlaceholder ? `補上你在用的${p.category === 'sunscreen' ? '防曬' : '產品'}` : '照包裝填品名和成分', draw => {
     const warn = h('div', {}), look = () => { const n = C.parseIngredients(f.text).map(x => x.name), t = [...C.tagsOf(n)].filter(C.needsCare).map(x => C.TAG[x]); warn.replaceChildren(...[n.length && note(`讀到 ${n.length} 項成分。`), t.length && h('p', { class: 'note warm' }, `乾燥敏感肌要留意：${t.join('、')}`), C.needsSplitting(n) && h('p', { class: 'note warm' }, '有一項成分太長，可能少了逗號。\n請對照包裝補上。')].filter(Boolean)) }
     look()
-    return [card(field('品名', f.name, v => { f.name = v }), select('種類', f.category, C.CATEGORY, v => { f.category = v }), field('成分，用逗號隔開', f.text, v => { f.text = v; look() }, { rows: 7 }), warn, note('不想打字時，長按輸入框，選「自動填寫」裡的「掃描文字」，再對準包裝。\n掃描可能有錯，請對照修改。')),
+    busy.draw = draw
+    return [aiOn() && card(head('讓 AI 幫你填'), busy.text ? h('p', { class: 'note strong', role: 'status' }, busy.text) : pair(btn('用品名查', search, 'quiet'), btn('拍成分表', scan, 'quiet')), note('查到的成分請對照手上的包裝。\n只會送出品名或包裝照片。')),
+      card(field('品名', f.name, v => { f.name = v }), select('種類', f.category, C.CATEGORY, v => { f.category = v }), field('成分，用逗號隔開', f.text, v => { f.text = v; look() }, { rows: 7 }), warn, note('不想打字時，長按輸入框，選「自動填寫」裡的「掃描文字」，再對準包裝。\n掃描可能有錯，請對照修改。')),
       card(toggle('成分已對照包裝', f.checked, v => { f.checked = v; if (!v) f.fine = false; draw() }), toggle('以前就在用，沒有不適', f.fine, v => { f.fine = v; if (v) f.checked = true; draw() }), note('兩項都打開，就會直接排進保養程序。\n新買的產品不要打開第二項，會先安排 7 天局部測試。'))]
   }, () => {
     const day = today(), run = d => { const id = A.saveProduct(d, p?.id, f), x = d.products.find(y => y.id === id); if (f.checked || f.fine) { x.toleranceConfirmed = f.fine; A.confirmIngredients(d, day, id, true) } }
@@ -406,14 +564,14 @@ function reactionSheet(p) {
 
 // ---------- 我的 ----------
 function mePage() {
-  return ['我的', `從 ${C.display(snap.profile.startDay)} 開始`, card(rowLink('個人資料', () => go('profile')), rowLink('歷史策略', () => go('versions')), rowLink('知識來源', () => go('sources'))), card(rowLink('備份和匯出', () => go('backup')), rowLink('提醒', () => go('remind')), rowLink('隱私', () => go('privacy'))), note('這裡幫你記錄和整理，不能診斷，也不能代替醫師。')]
+  return ['我的', `從 ${C.display(snap.profile.startDay)} 開始`, card(rowLink('個人資料', () => go('profile')), rowLink('歷史策略', () => go('versions')), rowLink('知識來源', () => go('sources'))), card(rowLink('AI 設定', () => go('ai'), null, aiOn() ? '使用中' : '還沒接上'), rowLink('備份和匯出', () => go('backup')), rowLink('提醒', () => go('remind')), rowLink('隱私', () => go('privacy'))), note('這裡幫你記錄和整理，不能診斷，也不能代替醫師。')]
 }
 function profilePage() {
   form ??= { ...structuredClone(snap.profile), traitText: snap.profile.traits.join('\n') }
   const p = form
   return ['個人資料', '這是起點，之後以每天的紀錄為準',
-    card(head('肌膚特質'), field('一行寫一項', p.traitText, v => { p.traitText = v }, { rows: 9 }), note('複製給 AI 時，這些特質會一起複製。')),
-    card(head('醫師處方'), field('正在用的處方', p.prescriptions, v => { const had = !!p.prescriptions.trim(); p.prescriptions = v; p.acidWithPrescriptionOK = null; if (had !== !!v.trim()) rx.hidden = !v.trim() }, { rows: 2 }), rxBox(p), note('只留在手機裡，不會複製給 AI。\n請照醫師說的使用，不要因為這裡的內容自行停藥。')),
+    card(head('肌膚特質'), field('一行寫一項', p.traitText, v => { p.traitText = v }, { rows: 9 }), note('問 AI 時，這些特質會一起送出。')),
+    card(head('醫師處方'), field('正在用的處方', p.prescriptions, v => { const had = !!p.prescriptions.trim(); p.prescriptions = v; p.acidWithPrescriptionOK = null; if (had !== !!v.trim()) rx.hidden = !v.trim() }, { rows: 2 }), rxBox(p), note('只留在手機裡，不會送給 AI。\n請照醫師說的使用，不要因為這裡的內容自行停藥。')),
     card(yesNo('懷孕、備孕或哺乳', p.pregnancyRelated, v => { p.pregnancyRelated = v; render() }), note('沒有填之前，不會安排酸類。\n內容只留在手機裡。'), toggle('記錄生理期', p.trackCycle, v => { p.trackCycle = v })),
     btn('儲存', () => { const x = p; form = null; change(d => { d.profile = { ...d.profile, traits: x.traitText.split('\n').map(t => t.trim()).filter(Boolean), prescriptions: x.prescriptions, acidWithPrescriptionOK: x.acidWithPrescriptionOK, pregnancyRelated: x.pregnancyRelated, trackCycle: x.trackCycle } }); toast('已儲存') })]
 }
@@ -427,7 +585,7 @@ function versionsPage() {
 }
 const sourcesPage = () => ['知識來源', `共 ${sources.length} 則，不會改變安全規則`, ...sources.map(k => card(head(k.topic, tag(C.EVIDENCE[k.evidenceLevel] ?? k.evidenceLevel, 'plain')), para(k.summary), note(`限制：${k.limits}`), note(`${k.publisher}，發布 ${k.publishedAt ?? '日期不明'}，查證 ${k.checkedAt}`), h('a', { class: 'link', href: k.url, target: '_blank', rel: 'noopener noreferrer' }, '看原始來源')))]
 const remindPage = () => ['提醒', '由 iPhone 的「提醒事項」發出', card(head('已經加好的提醒'), info('每天 07:00', '早晨保養'), info('每天 18:00', '晚間保養和回報膚況'), info('每週六 10:00', '拍照')), card(head('改時間或關掉'), note('打開「提醒事項」的「保養」清單，點那一則就能改。\n提醒的內容是固定的，當天要擦什麼以「今日」為準。'))]
-const privacyPage = () => ['隱私', '全部留在手機裡', card(head('資料放在哪裡'), note('紀錄和照片只存在這支手機的這個圖示裡。\n程式被限制成不能連到其他網站，所以不會自動送出。\n資料沒有另外加密，靠手機的螢幕鎖保護。')), card(head('什麼時候會離開手機'), note('只有兩種，都要你自己按。\n一是「複製給 AI」，二是「備份和匯出」。')), card(head('複製給 AI 的紀錄'), db.copies.length ? [...db.copies].reverse().slice(0, 20).map(c => info(C.short(c.day), c.text)) : note('還沒有複製過。')),
+const privacyPage = () => ['隱私', aiOn() ? '紀錄存在手機，問 AI 時才會送出摘要' : '全部留在手機裡', card(head('資料放在哪裡'), note('紀錄和照片只存在這支手機的這個圖示裡。\n程式只能連到 Google Gemini，沒有設定金鑰就完全不會連。\n資料沒有另外加密，靠手機的螢幕鎖保護。')), card(head('什麼時候會離開手機'), note('只有兩種，都要你自己按。\n一是問 AI，二是「備份和匯出」。\n處方、懷孕狀況、備註和肌膚照片不會送給 AI，除非你自己打在問題裡。')), card(head('給 AI 的紀錄'), db.copies.length ? [...db.copies].reverse().slice(0, 20).map(c => info(C.short(c.day), c.text)) : note('還沒有紀錄。')),
   btn('刪除所有資料', async () => { if (!await confirmBox('要全部刪除嗎？', '會刪除所有紀錄、照片和對話，無法復原。\n需要的話，先做一份備份。', '繼續', true) || !await confirmBox('真的要全部刪除嗎？', '這是最後一次確認。', '全部刪除', true)) return; await queue; await S.eraseAll(); [...urls.keys()].forEach(forget); db = S.emptyDB(); view.stack = []; view.tab = 0; render() }, 'danger')]
 
 // ---------- 備份 ----------
@@ -461,7 +619,7 @@ const backupPage = () => ['備份和匯出', db.settings.lastBackup ? `上次備
   card(head('加密備份'), btn('備份', backup), btn('從備份還原', importFile, 'quiet'), db.settings.backupPassword && link('換備份密碼', async () => { const pw = await askPassword('換備份密碼', '新密碼只用在之後的備份。\n舊的備份檔還是用舊密碼。', true); if (pw) { change(d => { d.settings.backupPassword = pw }); toast('已儲存') } }), note('包含所有紀錄和照片。\n密碼存在這支手機，下次不用再打，還原到新手機時才要輸入。')),
   card(head('匯出膚況紀錄'), btn('匯出', async () => { if (await deliver(new Blob([C.toCSV(db)], { type: 'text/csv' }), `膚況紀錄_${today()}.csv`)) toast('已匯出') }, 'quiet'), note('可以用 Excel 開，看診時也能給醫師看。\n這個檔案沒有加密，請小心保管。'))]
 
-const PAGES = { product: productPage, profile: profilePage, versions: versionsPage, sources: sourcesPage, remind: remindPage, privacy: privacyPage, backup: backupPage }
+const PAGES = { ai: aiPage, product: productPage, profile: profilePage, versions: versionsPage, sources: sourcesPage, remind: remindPage, privacy: privacyPage, backup: backupPage }
 
 // ---------- 開始 ----------
 /** 打開或回到前景時：換日、更新成效、補做到期的分析。 */

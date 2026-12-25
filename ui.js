@@ -29,10 +29,11 @@ const ICON = {
   me: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z', 'M4 21c0-4.5 3.5-7 8-7s8 2.500 8 7'],
   back: ['M15 4 7 12l8 8'], next: ['M9 5l7 7-7 7'], check: ['M5 12.500l4.500 4.500L19 7.500'], sun: ['M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z', 'M12 2V4M12 20V22M2 12H4M20 12H22M5 5 6.400 6.400M17.600 17.600 19 19M5 19 6.400 17.600M17.600 6.400 19 5'],
   moon: ['M20 14.500A8.500 8.500 0 1 1 9.500 4 7 7 0 0 0 20 14.500Z'], leaf: ['M5 19C4 10 10 4 20 4c0 10-6 16-13 14M5 21c1-6 4-9 9-11'], alert: ['M12 3 2 20.500H22Z', 'M12 9.500V14M12 17.200V17.300'],
+  body: ['M12 20.500S4 15.500 4 9.500A4.300 4.300 0 0 1 12 7.200 4.300 4.300 0 0 1 20 9.500C20 15.500 12 20.500 12 20.500Z'],
   tube: ['M8 3H16M10 3V9L4.800 18.500A1.700 1.700 0 0 0 6.300 21H17.700A1.700 1.700 0 0 0 19.200 18.500L14 9V3M7.500 15H16.500'], ring: ['M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z', 'M12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5Z'], mask: ['M5 5C8 3.500 16 3.500 19 5V12C19 17 16 20.500 12 20.500S5 17 5 12Z', 'M8.500 10H9.500M14.500 10H15.500M9.500 15.500H14.500'], box: ['M4 8 12 4 20 8V16L12 20 4 16Z', 'M4 8 12 12 20 8M12 12V20'], share: ['M12 15V3M8 6.500 12 3 16 6.500', 'M7 10H5V21H19V10H17'],
 }
 export const icon = (name, cls = 'icon') => svg('24 24', ICON[name], cls)
-export const catIcon = c => ({ sunscreen: 'sun', acid: 'tube', exfoliant: 'ring', mask: 'mask', other: 'box' })[c] ?? 'drop'
+export const catIcon = c => ({ sunscreen: 'sun', acid: 'tube', exfoliant: 'ring', mask: 'mask', medicine: 'tube', other: 'box' })[c] ?? 'drop'
 
 export const card = (...k) => h('section', { class: 'card' }, ...k)
 export const tint = (cls, ...k) => h('section', { class: `card ${cls}` }, ...k)
@@ -107,11 +108,21 @@ export function sheet(title, subtitle, build, save, saveText = '儲存') {
 }
 
 // ---------- 圖表 ----------
+/** 圓環進度，part 是 0 到 1。 */
+export const ring = (part, big, small, label) => h('div', { class: 'ring', role: 'img', 'aria-label': label ?? `${big}，${small}` }, s('svg', { viewBox: '0 0 120 120', 'aria-hidden': 'true' }, s('circle', { cx: 60, cy: 60, r: 52, class: 'ring-base' }), part > 0 && s('circle', { cx: 60, cy: 60, r: 52, class: 'ring-on', pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100 - Math.min(1, part) * 100, transform: 'rotate(-90 60 60)' })), h('div', {}, h('b', {}, big), h('span', { class: 'note' }, small)))
+export const meter = (part, label) => h('div', { class: 'meter', role: 'img', 'aria-label': label }, h('i', { style: { width: `${Math.round(Math.max(0, Math.min(1, part)) * 100)}%` } }))
+/** 做完一段時灑一點花瓣。手機設定減少動態效果時不出現。 */
+export function celebrate() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const box = h('div', { class: 'burst', 'aria-hidden': 'true' }, Array.from({ length: 18 }, (_, i) => { const e = h('i', { class: `p${i % 3}` }); e.style.left = `${6 + Math.random() * 88}%`; e.style.animationDelay = `${Math.random() * .35}s`; e.style.setProperty('--x', `${Math.random() * 80 - 40}px`); return e }))
+  document.body.append(box)
+  setTimeout(() => box.remove(), 2200)
+}
 const W = 340
 /** 折線圖。沒有填的日子不補值。 */
-export function lineChart(points, from, to, max, label) {
-  const H = 190, L = 24, B = 24, span = Math.max(1, (to.t - from.t)), x = t => L + (t - from.t) / span * (W - L - 14), y = v => 10 + (1 - v / max) * (H - B - 10), step = max <= 6 ? 1 : Math.ceil(max / 5), ticks = []
-  for (let v = 0; v <= max; v += step) ticks.push(v)
+export function lineChart(points, from, to, max, label, min = 0) {
+  const H = 190, L = 24 + (min > 0 ? 10 : 0), B = 24, span = Math.max(1, (to.t - from.t)), x = t => L + (t - from.t) / span * (W - L - 14), y = v => 10 + (1 - (v - min) / (max - min)) * (H - B - 10), step = max - min <= 6 ? 1 : Math.ceil((max - min) / 5), ticks = []
+  for (let v = min; v <= max; v += step) ticks.push(v)
   const mid = [0, 1, 2, 3].map(i => from.t + span * i / 3)
   return s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': label },
     ticks.map(v => [s('line', { x1: L, x2: W - 14, y1: y(v), y2: y(v), class: 'grid' }), s('text', { x: L - 8, y: y(v) + 5, 'text-anchor': 'end' }, String(v))]),

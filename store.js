@@ -1,7 +1,7 @@
 // 資料存在這支手機的瀏覽器資料庫。這個檔案沒有任何連網程式。
 import { newID, nowStamp, localDay } from './core.js'
 
-const DB = 'skin-assistant', KEYS = ['products', 'ingredients', 'plans', 'logs', 'usages', 'completions', 'reactions', 'diets', 'sleeps', 'lifestyles', 'versions', 'photos', 'photoAnalyses', 'analyses', 'chat', 'copies']
+const DB = 'skin-assistant', KEYS = ['products', 'ingredients', 'plans', 'logs', 'usages', 'completions', 'reactions', 'diets', 'sleeps', 'lifestyles', 'versions', 'photos', 'photoAnalyses', 'analyses', 'chat', 'copies', 'weights', 'fasts', 'foodDays', 'tipDone']
 const MAGIC = new TextEncoder().encode('SKINWEB1'), ROUNDS = 600000
 
 export const emptyDB = () => ({ format: 1, profile: null, settings: { onboarded: false }, ...Object.fromEntries(KEYS.map(k => [k, []])) })
@@ -27,7 +27,8 @@ async function tx(stores, mode, work) {
   })
 }
 
-export const loadState = async () => (await tx(['state'], 'readonly', s => s.get('db'))) ?? emptyDB()
+/** 舊版存的資料沒有新欄位，讀進來時補上空的。 */
+export const loadState = async () => ({ ...emptyDB(), ...await tx(['state'], 'readonly', s => s.get('db')) })
 export const saveState = db => tx(['state'], 'readwrite', s => s.put(db, 'db'))
 /** 照片和紀錄同時寫入，不會只存到一半。 */
 export const saveWithPhotos = (db, put = {}, remove = []) => tx(['state', 'photos'], 'readwrite', (s, p) => {
@@ -41,8 +42,12 @@ export const eraseAll = () => tx(['state', 'photos'], 'readwrite', (s, p) => { s
 
 // ---------- 初始資料 ----------
 /** 只檢查形狀，不改內容。 */
+export function checkSeed(o) {
+  if (o?.kind !== 'skin-seed' || !o.profile || !Array.isArray(o.products) || !Array.isArray(o.ingredients) || !o.plan) throw new Error('這不是女神計劃的初始資料。\n請選「初始資料.json」。')
+  return o
+}
 export function fromSeed(o) {
-  if (o?.kind !== 'skin-seed' || !o.profile || !Array.isArray(o.products) || !o.plan) throw new Error('這不是肌膚助理的初始資料。\n請選「初始資料.json」。')
+  checkSeed(o)
   const db = emptyDB(), plan = { ...o.plan, isActive: true }
   db.profile = { id: 'me', prescriptions: '', trackCycle: false, ...o.profile }
   db.products = o.products
@@ -73,7 +78,7 @@ export async function makeBackup(db, password) {
 }
 export const isBackup = b => b.length > 8 && MAGIC.every((x, i) => b[i] === x)
 export async function readBackup(bytes, password) {
-  if (!isBackup(bytes)) throw new Error('這不是肌膚助理的備份檔。')
+  if (!isBackup(bytes)) throw new Error('這不是女神計劃的備份檔。')
   let plain
   try {
     plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(24, 36), additionalData: MAGIC }, await key(password, bytes.slice(8, 24)), bytes.slice(36)))

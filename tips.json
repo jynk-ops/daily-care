@@ -1,0 +1,545 @@
+{
+ "checkedAt": "2026-12-26",
+ "tips": [
+  {
+   "id": "a01",
+   "topic": "斷食",
+   "title": "16:8 不是唯一解法",
+   "text": "16:8 是一種可以選的做法，但研究沒有證明它比一般的熱量控制更有效。\n能長期做得下去的方式，對你比較重要。",
+   "try": "寫下這週讓你最容易照做的一個用餐安排。",
+   "publisher": "哈佛大學公共衛生學院",
+   "url": "https://nutritionsource.hsph.harvard.edu/healthy-weight/diet-reviews/intermittent-fasting/"
+  },
+  {
+   "id": "b01",
+   "topic": "保養",
+   "title": "洗臉用指尖就好",
+   "text": "洗臉用溫水和指尖輕輕帶過就好，不用搓。\n毛巾、海綿這類工具都可能刺激皮膚。",
+   "try": "洗臉時只用指尖，沖乾淨後用毛巾輕輕按乾。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/everyday-care/skin-care-basics/care/face-washing-101"
+  },
+  {
+   "id": "a07",
+   "topic": "飲食",
+   "title": "蔬果占半盤",
+   "text": "一餐裡讓蔬菜和水果占一半，全穀和蛋白質各占四分之一。\n不用秤重，看盤子就能抓比例。",
+   "try": "下一餐先把一半的盤子留給蔬菜和水果。",
+   "publisher": "哈佛大學公共衛生學院",
+   "url": "https://nutritionsource.hsph.harvard.edu/healthy-eating-plate/"
+  },
+  {
+   "id": "b21",
+   "topic": "體態",
+   "title": "坐著時腳踩穩",
+   "text": "坐著時雙腳踩地、不翹腳，肩膀放鬆。\n腳踩不到地，就墊個腳凳。\n下背要有東西靠著。",
+   "try": "現在把雙腳放平，肩膀鬆下來。",
+   "publisher": "美國國家醫學圖書館",
+   "url": "https://medlineplus.gov/guidetogoodposture.html"
+  },
+  {
+   "id": "a25",
+   "topic": "睡眠",
+   "title": "睡滿 7 小時",
+   "text": "18 到 60 歲的成人，建議每天睡 7 小時以上。\n減重期間也別拿睡眠換時間。",
+   "try": "算好起床時間，往前推 7 小時以上當上床時間。",
+   "publisher": "美國疾病管制與預防中心",
+   "url": "https://www.cdc.gov/sleep/about/index.html"
+  },
+  {
+   "id": "b11",
+   "topic": "防曬",
+   "title": "出門前就先擦",
+   "text": "防曬大約要 15 分鐘才能吸收並發揮保護。\n站到太陽下才擦，中間那段皮膚是沒防護的。",
+   "try": "把防曬放在出門前一定會經過的地方。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/everyday-care/sun-protection/shade-clothing-sunscreen/how-to-apply-sunscreen"
+  },
+  {
+   "id": "a19",
+   "topic": "運動",
+   "title": "每週兩天練肌力",
+   "text": "建議每週至少兩天做肌力訓練，照顧到腿、臀、背、腹、胸、肩和手臂。\n深蹲、彈力帶都算數。",
+   "try": "做一組深蹲，覺得有點喘就休息。",
+   "publisher": "英國國民保健署",
+   "url": "https://www.nhs.uk/live-well/exercise/how-to-improve-strength-flexibility/"
+  },
+  {
+   "id": "b16",
+   "topic": "膚況",
+   "title": "留意升糖快的食物",
+   "text": "白麵包、含糖飲料這類讓血糖快速上升的食物，可能讓痘痘變嚴重。\n幾個小型研究看到低升糖飲食有幫助，也有研究沒看到關聯。\n所以可以試著觀察，別期待它解決一切。",
+   "try": "把今天的一杯含糖飲料換成無糖的。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/diseases/acne/causes/diet"
+  },
+  {
+   "id": "a13",
+   "topic": "體重",
+   "title": "一天差兩公斤也常見",
+   "text": "成人一天內的體重起伏，最多到 2 公斤都很常見。\n水分、腸胃裡的食物都會影響數字，不等於脂肪變多。",
+   "try": "看到數字上升時，先看最近一週的整體走勢。",
+   "publisher": "美國國家醫學圖書館收錄的研究",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13373534/"
+  },
+  {
+   "id": "b26",
+   "topic": "心情",
+   "title": "大事拆成小步",
+   "text": "壓力大的時候，把任務拆成好處理的小塊。\n做完一塊，記得給自己一點肯定。",
+   "try": "挑一件卡住的事，寫下第一個小步驟。",
+   "publisher": "英國國民保健署",
+   "url": "https://www.nhs.uk/every-mind-matters/mental-health-issues/stress/"
+  },
+  {
+   "id": "a02",
+   "topic": "斷食",
+   "title": "時間對了，內容也要顧",
+   "text": "一項 12 週研究比較限時 8 小時、熱量控制和不限制飲食。\n限時進食的結果沒有明顯比另外兩組好。\n所以吃飯時段之外，餐點內容也值得你花心思。",
+   "try": "檢查今天第一餐有沒有蔬菜和蛋白質。",
+   "publisher": "美國國家醫學圖書館收錄的研究",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11937878/"
+  },
+  {
+   "id": "b02",
+   "topic": "保養",
+   "title": "一天洗兩次就夠",
+   "text": "早上和睡前各洗一次，流汗多的時候再加一次。\n洗太多次反而可能刺激皮膚，讓痘痘更容易冒出來。",
+   "try": "數一下今天洗了幾次臉，沒流汗就停在早晚兩次。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/diseases/acne/skin-care/habits-stop"
+  },
+  {
+   "id": "a08",
+   "topic": "飲食",
+   "title": "蛋白質看整包",
+   "text": "挑蛋白質時，一起看它帶來的脂肪、纖維和鈉。\n豆類和堅果是不錯的來源，加工肉品偶爾吃就好。",
+   "try": "把今天其中一份肉換成豆腐或毛豆。",
+   "publisher": "哈佛大學公共衛生學院",
+   "url": "https://nutritionsource.hsph.harvard.edu/what-should-you-eat/protein/"
+  },
+  {
+   "id": "b22",
+   "topic": "體態",
+   "title": "頭和肩回到中線",
+   "text": "好姿勢的重點是保留脊椎自然的三個彎。\n讓頭在肩膀正上方，肩膀在髖部上方，不用刻意挺很直。",
+   "try": "把螢幕前的坐姿對齊一次，頭別往前伸。",
+   "publisher": "美國國家醫學圖書館",
+   "url": "https://medlineplus.gov/guidetogoodposture.html"
+  },
+  {
+   "id": "a26",
+   "topic": "睡眠",
+   "title": "睡不夠更容易餓",
+   "text": "睡眠不足時，讓人想吃的飢餓素會上升，讓人有飽足感的瘦素會下降。\n特別餓的日子，可以回想前一晚睡得好不好。",
+   "try": "記下昨晚睡幾小時和今天的飢餓感。",
+   "publisher": "美國國家衛生研究院",
+   "url": "https://www.nhlbi.nih.gov/health/sleep-deprivation/health-effects"
+  },
+  {
+   "id": "b12",
+   "topic": "防曬",
+   "title": "臉要擦到一茶匙",
+   "text": "擦臉的防曬至少要 1 茶匙，大約是食指加中指的長度。\n挑 SPF 30 以上、廣效又防水的，脖子和耳朵也要擦。",
+   "try": "在食指和中指上各擠一條，再均勻推開。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/everyday-care/sun-protection/shade-clothing-sunscreen/how-to-apply-sunscreen"
+  },
+  {
+   "id": "a20",
+   "topic": "運動",
+   "title": "快走 10 分鐘也算",
+   "text": "每天快走 10 分鐘就有健康好處，也能算進每週的運動量。\n不用等到有一整段空檔。",
+   "try": "飯後出門快走 10 分鐘。",
+   "publisher": "英國國民保健署",
+   "url": "https://www.nhs.uk/live-well/exercise/walking-for-health/"
+  },
+  {
+   "id": "b17",
+   "topic": "膚況",
+   "title": "蔬菜豆類多一點",
+   "text": "多數新鮮蔬菜、豆類和部分水果屬於低升糖食物。\n研究指出這種吃法可能減少痘痘，但證據還不夠確定。\n保養和治療照常做，飲食只是其中一塊。",
+   "try": "在下一餐加一份蔬菜或豆類。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/diseases/acne/causes/diet"
+  },
+  {
+   "id": "a14",
+   "topic": "體重",
+   "title": "週一比較重很正常",
+   "text": "研究發現體重常在週末後偏高，接近週末時下降。\n週一多一點不代表變胖。",
+   "try": "比較體重時，拿同一個星期幾的數字來比。",
+   "publisher": "美國國家醫學圖書館收錄的研究",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5644907/"
+  },
+  {
+   "id": "b27",
+   "topic": "心情",
+   "title": "想法先抓再查",
+   "text": "冒出「一定會搞砸」的念頭時，先停下來找找證據。\n再問自己，朋友這樣想的話，你會跟他說什麼。\n改不了想法也沒關係，能看見它就有幫助。",
+   "try": "寫下一個讓你煩的念頭，旁邊補一個支持或反對的證據。",
+   "publisher": "英國國民保健署",
+   "url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/reframing-unhelpful-thoughts/"
+  },
+  {
+   "id": "a03",
+   "topic": "斷食",
+   "title": "只改時間未必會瘦",
+   "text": "有研究讓參加者只限制進食時間，不加其他做法。\n結果減重效果沒有明顯勝過整天正常吃的人。\n體重沒動的話，可以回頭看看餐點和活動量。",
+   "try": "記下今天吃的東西和走路時間。",
+   "publisher": "美國國家醫學圖書館收錄的研究",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7522780/"
+  },
+  {
+   "id": "b03",
+   "topic": "保養",
+   "title": "皮膚微濕時擦保濕",
+   "text": "洗完澡或洗完手，趁皮膚還有點濕就擦保濕品。\n乾性皮膚一天可以擦好幾次，覺得乾就補。",
+   "try": "洗完手後立刻擦一層護手霜。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/everyday-care/skin-care-basics/dry/dermatologists-tips-relieve-dry-skin"
+  },
+  {
+   "id": "a09",
+   "topic": "飲食",
+   "title": "纖維慢慢加",
+   "text": "纖維有助於穩住飢餓感和血糖。\n一下子加太多可能脹氣，所以慢慢增加，水也要跟上。",
+   "try": "把一餐的白飯換一部分成糙米或地瓜，再多喝一杯水。",
+   "publisher": "哈佛大學公共衛生學院",
+   "url": "https://nutritionsource.hsph.harvard.edu/carbohydrates/fiber/"
+  },
+  {
+   "id": "b23",
+   "topic": "體態",
+   "title": "坐一陣子就走走",
+   "text": "就算有固定運動，其餘時間一直坐著，健康風險還是在。\n找機會起來走一小段，讓久坐中斷一下。",
+   "try": "講下一通電話時站起來走一走。",
+   "publisher": "英國國民保健署",
+   "url": "https://www.nhs.uk/live-well/exercise/exercise-health-benefits/"
+  },
+  {
+   "id": "a27",
+   "topic": "睡眠",
+   "title": "固定時間上床起床",
+   "text": "每天在差不多的時間睡和起，有助於睡得好。\n假日也盡量維持。",
+   "try": "訂一個今晚的上床鬧鐘。",
+   "publisher": "美國疾病管制與預防中心",
+   "url": "https://www.cdc.gov/sleep/about/index.html"
+  },
+  {
+   "id": "b13",
+   "topic": "防曬",
+   "title": "兩小時補一次",
+   "text": "在戶外每 2 小時補擦一次防曬。\n游泳或流汗之後要馬上補。",
+   "try": "要在戶外待久一點時，先設一個 2 小時後的鬧鐘。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/everyday-care/sun-protection/shade-clothing-sunscreen/how-to-apply-sunscreen"
+  },
+  {
+   "id": "a21",
+   "topic": "運動",
+   "title": "快走有多快",
+   "text": "走到可以講話、但唱不了歌，大概就是快走的強度。\n不用戴錶也能判斷。",
+   "try": "走路時試著哼一段歌，調整到適合的速度。",
+   "publisher": "英國國民保健署",
+   "url": "https://www.nhs.uk/live-well/exercise/walking-for-health/"
+  },
+  {
+   "id": "b18",
+   "topic": "膚況",
+   "title": "牛奶和痘痘的關係",
+   "text": "有些研究發現喝牛奶和長痘有關，低脂和脫脂也包含在內。\n這些研究只看得出相關，不能證明是牛奶造成的。\n想調整飲食前，先記錄自己的狀況比較實在。",
+   "try": "記下今天喝了多少牛奶，也記下皮膚狀況。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/diseases/acne/causes/diet"
+  },
+  {
+   "id": "a15",
+   "topic": "體重",
+   "title": "固定時間量體重",
+   "text": "早上上完廁所、吃喝之前量，數字比較好比較。\n每次記下來，才看得出趨勢。",
+   "try": "明天起床上完廁所後量一次並記下來。",
+   "publisher": "美國國家醫學圖書館收錄的研究",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13373534/"
+  },
+  {
+   "id": "b28",
+   "topic": "心情",
+   "title": "記三件感謝的事",
+   "text": "每天想 3 件感謝的事，再小都算。\n寫得具體一點，像是「同事幫我留了午餐」。",
+   "try": "睡前寫下今天的 3 件好事。",
+   "publisher": "英國國民保健署",
+   "url": "https://www.nhs.uk/every-mind-matters/mental-health-issues/stress/"
+  },
+  {
+   "id": "a04",
+   "topic": "斷食",
+   "title": "開窗後別暴衝",
+   "text": "餓太久之後再開始吃，容易不小心吃過量。\n開始吃之前先想好這一餐的內容，會比較好拿捏。",
+   "try": "在進食時段開始前，先決定第一餐要吃什麼。",
+   "publisher": "哈佛大學公共衛生學院",
+   "url": "https://nutritionsource.hsph.harvard.edu/healthy-weight/diet-reviews/intermittent-fasting/"
+  },
+  {
+   "id": "b04",
+   "topic": "保養",
+   "title": "認清無香料標示",
+   "text": "乾又敏感的皮膚，挑標示「無香料」的產品比較穩。\n「無氣味」不一樣，裡面可能加了遮味道的成分。",
+   "try": "翻一下手邊的乳液，看標示是無香料還是無氣味。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/everyday-care/skin-care-basics/dry/dermatologists-tips-relieve-dry-skin"
+  },
+  {
+   "id": "a10",
+   "topic": "飲食",
+   "title": "含糖飲料換成茶",
+   "text": "世界衛生組織建議，游離糖（額外添加的糖等）要低於每天熱量的一成。\n手搖飲改成無糖茶或白開水，是很好下手的一步。",
+   "try": "今天的飲料點無糖。",
+   "publisher": "世界衛生組織",
+   "url": "https://www.who.int/news-room/fact-sheets/detail/healthy-diet"
+  },
+  {
+   "id": "b24",
+   "topic": "體態",
+   "title": "脖子慢慢伸一下",
+   "text": "坐直、肩膀放下，頭慢慢轉向左邊，轉到舒服的程度就好。\n停 5 秒再回正，換邊做。\n會痛就停下來。",
+   "try": "左右各轉 3 次，放慢速度。",
+   "publisher": "英國國民保健署",
+   "url": "https://www.nhs.uk/live-well/exercise/flexibility-exercises/"
+  },
+  {
+   "id": "a28",
+   "topic": "睡眠",
+   "title": "睡前放下手機",
+   "text": "睡前至少 30 分鐘關掉電子裝置。\n這段時間可以洗澡、收拾或看紙本書。",
+   "try": "今晚把手機放到床以外的地方充電。",
+   "publisher": "美國疾病管制與預防中心",
+   "url": "https://www.cdc.gov/sleep/about/index.html"
+  },
+  {
+   "id": "b14",
+   "topic": "防曬",
+   "title": "影子短就找陰影",
+   "text": "早上 10 點到下午 2 點的陽光最強。\n看到自己的影子比身高短，就往陰影裡走。\n帽子、長袖和太陽眼鏡能幫防曬分擔。",
+   "try": "中午出門帶一頂寬邊帽或一把傘。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/everyday-care/sun-protection/shade-clothing-sunscreen/practice-safe-sun"
+  },
+  {
+   "id": "a22",
+   "topic": "運動",
+   "title": "一週目標 150 分鐘",
+   "text": "成人每週建議至少 150 分鐘中等強度活動。\n分散在幾天完成就可以，例如 5 天各 30 分鐘。",
+   "try": "打開行事曆排好這週的運動時段。",
+   "publisher": "美國疾病管制與預防中心",
+   "url": "https://www.cdc.gov/physical-activity-basics/guidelines/adults.html"
+  },
+  {
+   "id": "b19",
+   "topic": "膚況",
+   "title": "少碰臉",
+   "text": "整天用手摸臉，可能讓痘痘更嚴重。\n頭髮上的油也可能讓額頭長痘，讓髮絲離臉遠一點。",
+   "try": "工作時把瀏海或碎髮夾起來。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/diseases/acne/skin-care/tips"
+  },
+  {
+   "id": "a16",
+   "topic": "體重",
+   "title": "慢慢瘦比較守得住",
+   "text": "穩定、漸進的減重比較容易維持。\n美國疾管中心的參考速度是每週約 0.5 到 0.9 公斤，體重越輕要越慢。",
+   "try": "把目標改寫成這週做得到的一個行動。",
+   "publisher": "美國疾病管制與預防中心",
+   "url": "https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html"
+  },
+  {
+   "id": "b29",
+   "topic": "心情",
+   "title": "明天的事先寫下來",
+   "text": "睡前一小時盡量不看手機和電腦，螢幕的光可能讓人更難入睡。\n腦袋停不下來的話，把明天要做的事寫下來。",
+   "try": "上床前列出明天的待辦，再把手機放遠一點。",
+   "publisher": "英國國民保健署",
+   "url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/how-to-fall-asleep-faster-and-sleep-better/"
+  },
+  {
+   "id": "a05",
+   "topic": "斷食",
+   "title": "這些情況先別斷食",
+   "text": "懷孕、哺乳、有糖尿病或飲食失調病史的人，不建議間歇性斷食。\n正在吃需要配餐的藥也一樣。\n你的身體狀況有變化時，先暫停並問醫師。",
+   "try": "確認自己目前有沒有上面任何一種情況。",
+   "publisher": "哈佛大學公共衛生學院",
+   "url": "https://nutritionsource.hsph.harvard.edu/healthy-weight/diet-reviews/intermittent-fasting/"
+  },
+  {
+   "id": "b05",
+   "topic": "保養",
+   "title": "去角質別太勤",
+   "text": "去角質不是人人都需要，做太多可能讓皮膚又紅又刺。\n乾、敏感、易長痘的皮膚，刷具和磨砂可能太刺激。\n有傷口或曬傷時就先不要做。",
+   "try": "皮膚今天如果泛紅或刺痛，就跳過去角質。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/routine/safely-exfoliate-at-home"
+  },
+  {
+   "id": "a11",
+   "topic": "飲食",
+   "title": "自助餐這樣夾",
+   "text": "自助餐可以多夾幾種顏色的蔬菜，飯選糙米或五穀飯。\n主菜盡量挑不是油炸的。",
+   "try": "下次夾菜時挑三種顏色的蔬菜。",
+   "publisher": "衛生福利部國民健康署",
+   "url": "https://www.hpa.gov.tw/Pages/Detail.aspx?nodeid=1622&pid=11680"
+  },
+  {
+   "id": "b25",
+   "topic": "體態",
+   "title": "身體有動就算數",
+   "text": "走路、騎車、做家事都算身體活動。\n規律活動對心情、睡眠和整體健康都有幫助。\n不限哪一種，挑自己喜歡的就好。",
+   "try": "飯後出門走 10 分鐘。",
+   "publisher": "世界衛生組織",
+   "url": "https://www.who.int/news-room/fact-sheets/detail/physical-activity"
+  },
+  {
+   "id": "a29",
+   "topic": "睡眠",
+   "title": "下午後少咖啡因",
+   "text": "下午和晚上避開咖啡因，比較不會干擾睡眠。\n茶和手搖飲裡也可能有。",
+   "try": "下午想喝飲料時改喝白開水。",
+   "publisher": "美國疾病管制與預防中心",
+   "url": "https://www.cdc.gov/sleep/about/index.html"
+  },
+  {
+   "id": "b15",
+   "topic": "防曬",
+   "title": "陰天冬天也要防",
+   "text": "陰天和冬天只要到戶外，皮膚一樣曬得到紫外線。\n順序是先擦保濕再擦防曬，彩妝放最後。\n有在用外用藥的話，藥擦在最前面。",
+   "try": "今天就算沒出太陽，出門前也擦上防曬。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/everyday-care/sun-protection/shade-clothing-sunscreen/how-to-apply-sunscreen"
+  },
+  {
+   "id": "a23",
+   "topic": "運動",
+   "title": "久坐要打斷",
+   "text": "坐久了就起來動一動，就算一次只有 10 分鐘也好。\n裝水、走樓梯都可以。",
+   "try": "設一個提醒，下午起身走動一次。",
+   "publisher": "美國國家衛生研究院",
+   "url": "https://www.niddk.nih.gov/health-information/weight-management/myths-nutrition-physical-activity"
+  },
+  {
+   "id": "b20",
+   "topic": "膚況",
+   "title": "流汗用按的",
+   "text": "運動後用乾淨毛巾輕輕按掉汗水，別用力抹。\n流汗後盡快洗臉，能減少汗水刺激皮膚。",
+   "try": "運動包裡放一條乾淨的小毛巾。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/diseases/acne/skin-care/habits-stop"
+  },
+  {
+   "id": "a17",
+   "topic": "體重",
+   "title": "體重不是唯一目標",
+   "text": "需要減重的人，專家建議半年先減起始體重的 5% 到 10%。\n體重已經在健康範圍的話，練肌力和睡好會更有感。",
+   "try": "看一下「體態」頁，確認自己在哪個範圍。",
+   "publisher": "美國國家衛生研究院",
+   "url": "https://www.niddk.nih.gov/health-information/weight-management/choosing-a-safe-successful-weight-loss-program"
+  },
+  {
+   "id": "b30",
+   "topic": "心情",
+   "title": "留點時間給自己",
+   "text": "照顧自己的小事，累積起來也很有影響。\n聽音樂、看書、到戶外走走都可以，挑你喜歡的。\n如果低落或煩躁持續 2 週以上，找專業人員聊聊。",
+   "try": "在今天排 10 分鐘做一件喜歡的事。",
+   "publisher": "美國國家心理衛生研究院",
+   "url": "https://www.nimh.nih.gov/health/topics/caring-for-your-mental-health"
+  },
+  {
+   "id": "a06",
+   "topic": "斷食",
+   "title": "重質也重量",
+   "text": "限時進食只管什麼時候吃，沒有告訴你吃什麼。\n哈佛的健康餐盤把重點放在飲食品質，可以拿來搭配。",
+   "try": "用健康餐盤的比例看一下今天的一餐。",
+   "publisher": "哈佛大學公共衛生學院",
+   "url": "https://nutritionsource.hsph.harvard.edu/healthy-eating-plate/"
+  },
+  {
+   "id": "b06",
+   "topic": "保養",
+   "title": "新產品先小範圍試",
+   "text": "新保養品先擦在手肘內側一小塊，一天兩次，連續 7 到 10 天。\n沒有紅、癢、腫再上臉，有反應就洗掉停用。",
+   "try": "挑一樣還沒用過的新品，擦在手肘內側開始試。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products"
+  },
+  {
+   "id": "a12",
+   "topic": "飲食",
+   "title": "小吃店也能配菜",
+   "text": "吃麵攤時可以加一盤燙青菜，再配滷蛋和豆干。\n想少一點油，就把乾麵換成湯麵，湯留著不喝。",
+   "try": "下次點小吃時加一盤燙青菜。",
+   "publisher": "衛生福利部國民健康署",
+   "url": "https://www.hpa.gov.tw/Pages/Detail.aspx?nodeid=4687&pid=11682"
+  },
+  {
+   "id": "a30",
+   "topic": "睡眠",
+   "title": "睡前別吃大餐",
+   "text": "睡前避免大餐和酒，對睡眠比較好。\n進食時段排得太晚的話，可以試著往前挪。",
+   "try": "今晚的最後一餐早一點吃完。",
+   "publisher": "美國疾病管制與預防中心",
+   "url": "https://www.cdc.gov/sleep/about/index.html"
+  },
+  {
+   "id": "a24",
+   "topic": "運動",
+   "title": "有動就比沒動好",
+   "text": "今天做不到完整運動也沒關係。\n世界衛生組織指出，任何份量的身體活動都比完全不動好。",
+   "try": "挑一段短路程改用走的。",
+   "publisher": "世界衛生組織",
+   "url": "https://www.who.int/news-room/fact-sheets/detail/physical-activity"
+  },
+  {
+   "id": "a18",
+   "topic": "體重",
+   "title": "停滯期不是失敗",
+   "text": "減重一段時間後，身體消耗會下降，食慾也可能變強。\n這時候再大幅少吃，往往更難持續。\n可以先從增加日常走動和肌力訓練著手。",
+   "try": "今天多安排一段走路時間。",
+   "publisher": "美國國家醫學圖書館收錄的研究",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13373534/"
+  },
+  {
+   "id": "b07",
+   "topic": "保養",
+   "title": "忍住別擠痘",
+   "text": "自己擠痘容易把裡面的東西推得更深，發炎可能更明顯。\n也可能留下疤痕或色素沉澱，好得更慢。\n很痛很深的痘痘，找皮膚科醫師處理比較好。",
+   "try": "手想摸臉時，改成把手放回桌面。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/diseases/acne/skin-care/popping"
+  },
+  {
+   "id": "b08",
+   "topic": "保養",
+   "title": "給產品一點時間",
+   "text": "抗痘產品通常要用 6 到 8 週，才看得出一些改善。\n太常換新的，反而可能刺激皮膚、冒更多痘。\n用了很刺或很不舒服就另當別論，請問皮膚科醫師。",
+   "try": "在行事曆記下開始使用的日期。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/diseases/acne/skin-care/habits-stop"
+  },
+  {
+   "id": "b09",
+   "topic": "保養",
+   "title": "睡前一定要卸妝",
+   "text": "就算是標示不易阻塞毛孔的彩妝，帶著睡也可能長痘。\n再累都先卸掉再睡。",
+   "try": "在床邊或洗手台先放好卸妝用品。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/diseases/acne/skin-care/habits-stop"
+  },
+  {
+   "id": "b10",
+   "topic": "保養",
+   "title": "刷具自己用就好",
+   "text": "和別人共用化妝品或刷具，別人的油脂和細菌可能跑到你臉上。\n這些東西會阻塞毛孔，讓痘痘冒出來。",
+   "try": "把常用的刷具收進自己專屬的袋子。",
+   "publisher": "美國皮膚科醫學會",
+   "url": "https://www.aad.org/public/diseases/acne/skin-care/habits-stop"
+  }
+ ]
+}

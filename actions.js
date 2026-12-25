@@ -1,5 +1,6 @@
 // 使用者的每個動作。直接改傳進來的資料，不能做的就丟出原因。
 import * as C from './core.js'
+import * as B from './body.js'
 
 const snapOf = (db, day) => C.Snapshot.load(db, day)
 const put = (list, x, key = 'id') => { const i = list.findIndex(y => y[key] === x[key]); if (i < 0) list.push(x); else list[i] = x }
@@ -42,25 +43,52 @@ export function addToSlot(db, day, slot, id, fine) {
   if (fine) p.toleranceConfirmed = p.usedBefore = true
   const s = snapOf(db, day)
   if (fine && C.usedIn(s, slot, p)) return
-  C.applyChange(db, { title: `加入${p.name}`, reason: `你在「今日」加到${C.SLOT[slot]}。`, observeDays: 14, stopCondition: '刺痛、搔癢或泛紅就停用', successCriteria: '14 天沒有刺激反應', change: { action: 'add_product', productID: id, slot, exact: true } }, s, '你', true)
+  C.applyChange(db, { title: `加入${p.name}`, reason: `你加到${C.SLOT[slot]}。`, observeDays: 14, stopCondition: '刺痛、搔癢或泛紅就停用', successCriteria: '14 天沒有刺激反應', change: { action: 'add_product', productID: id, slot, exact: true } }, s, '你', true)
 }
-/** 拿不到成分表的產品，由使用者說明。acid：no 沒有、unknown 不確定、yes 有。 */
-export function confirmNoLabel(db, day, id, { acid, fine, slots = [] }) {
-  if (!['no', 'unknown', 'yes'].includes(acid)) throw new Error('請先選有沒有酸類。')
-  const p = find(db, id)
-  const why = C.usabilityIssues({ ...p, noLabel: { acid }, status: 'active', ingredientsConfirmed: true, toleranceConfirmed: true }, snapOf(db, day))[0]
-  if (why && acid !== 'yes') throw new Error(`現在還不能每天用：${why}。`)
-  p.noLabel = { acid, on: day }
-  p.isPlaceholder = false
-  if (snapOf(db, day).isStrong(p)) { Object.assign(p, { ingredientsConfirmed: false, status: 'paused', pauseReason: '含酸類或刺激性成分' }); return }
-  Object.assign(p, { ingredientsConfirmed: true, toleranceConfirmed: !!fine, usedBefore: !!fine, pauseReason: '' })
-  if (!fine) { Object.assign(p, { status: 'patchTest', patchTestStart: day }); return }
-  p.status = 'active'
-  if (p.category !== 'mask') for (const slot of slots) if (!C.usedIn(snapOf(db, day), slot, p)) addToSlot(db, day, slot, id)
+/** 設定每天在早晨、晚間用不用。fine 代表使用者剛確認以前用過沒有不適。 */
+export function setSlots(db, day, id, slots, fine) {
+  if (fine) { const p = find(db, id); p.toleranceConfirmed = p.usedBefore = true }
+  for (const slot of ['morning', 'evening']) {
+    const s = snapOf(db, day), p = s.product(id)
+    if (slots.includes(slot)) { if (!C.usedIn(s, slot, p)) addToSlot(db, day, slot, id) }
+    else if (s.plan[slot].some(st => st.productIDs[0] === id)) removeFromSlot(db, day, slot, id)
+  }
+}
+/** 先在複本上試，不成功就維持原樣並回傳原因。 */
+function attempt(db, fn) {
+  const t = structuredClone(db)
+  try { fn(t) } catch (e) { return e.message.replace(/。$/, '') }
+  Object.assign(db, t)
+  return null
+}
+/** 一張表存一項產品。產品一定會存下來，不能排進每天時回傳原因。
+    acid 是拿不到成分表時由使用者說明：no 沒有、unknown 不確定、yes 有。 */
+export function saveForm(db, day, id, f) {
+  const was = id ? find(db, id).status : null, pid = saveProduct(db, id, f), p = () => find(db, pid), listed = db.ingredients.some(i => i.productID === pid), done = why => ({ id: pid, why })
+  const planned = snapOf(db, day).steps.some(st => st.productIDs.includes(pid)), fine = f.fine === true
+  if (!listed && f.acid) p().noLabel = { acid: f.acid, on: day }
+  Object.assign(p(), { toleranceConfirmed: fine, usedBefore: fine })
+  if (['adverse', 'finished', 'expired'].includes(was)) { p().status = was; p().ingredientsConfirmed = listed ? !!f.checked : !!f.acid; return done(`目前是${C.STATUS[was]}`) }
+  if (snapOf(db, day).isStrong(p())) { Object.assign(p(), { ingredientsConfirmed: listed && !!f.checked, status: 'paused', pauseReason: '含酸類或刺激性成分' }); return done('含酸類或刺激性成分，不能每天用') }
+  if (listed ? !f.checked : !f.acid) return done(listed ? '成分還沒對照包裝' : '還沒選有沒有酸類')
+  Object.assign(p(), { ingredientsConfirmed: true, pauseReason: '', status: 'active' })
+  if (f.fine === false) { Object.assign(p(), { status: 'patchTest', patchTestStart: day }); return done(`要先做 ${C.RULE.patchTestDays} 天局部測試`) }
+  if (!fine) return done('還沒選以前有沒有用過')
+  const why = C.usabilityIssues(p(), snapOf(db, day))[0]
+  if (why || C.isOccasional(p())) return done(why ?? null)
+  if (!f.slots.length && !planned) return done('還沒選什麼時候用')
+  return done(attempt(db, d => setSlots(d, day, pid, f.slots)))
+}
+/** 從初始資料檔補上清單裡沒有的產品。原本的產品和紀錄都不動。 */
+export const missingFrom = (db, seed) => { const key = t => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); return seed.products.filter(p => !db.products.some(x => x.id === p.id || key(x.name) === key(p.name))) }
+export function addFromSeed(db, seed) {
+  const list = missingFrom(db, seed), ids = list.map(p => p.id)
+  db.products.push(...structuredClone(list))
+  db.ingredients.push(...seed.ingredients.filter(i => ids.includes(i.productID)).map(i => ({ id: C.newID(), ...i })))
 }
 export function removeFromSlot(db, day, slot, id) {
   const p = find(db, id)
-  C.applyChange(db, { title: `拿掉${p.name}`, reason: `你在「今日」從${C.SLOT[slot]}拿掉。`, observeDays: 14, stopCondition: '', successCriteria: '膚況維持穩定', change: { action: 'remove_step', productID: id, slot } }, snapOf(db, day), '你', true)
+  C.applyChange(db, { title: `拿掉${p.name}`, reason: `你從${C.SLOT[slot]}拿掉。`, observeDays: 14, stopCondition: '', successCriteria: '膚況維持穩定', change: { action: 'remove_step', productID: id, slot } }, snapOf(db, day), '你', true)
 }
 
 export function saveLog(db, log, life, sleep) {
@@ -94,9 +122,10 @@ export function setStatus(db, day, id, status) {
     return
   }
   if (!p.ingredientsConfirmed) throw new Error('要先核對成分表，才能改成正常使用。')
+  if (strong && p.category === 'medicine') throw new Error('這項藥膏要照醫師說的用。\nApp 不會排時間，擦了請記「今天用了」。')
   if (strong) throw new Error('酸類和刺激性成分不能直接恢復。\n皮膚穩定後，「AI 助理」的每週分析會提出建議，再由你確認。')
   if (!p.toleranceConfirmed) throw new Error('要先完成局部測試，或打開「確認耐受」。')
-  if (s.steps.some(st => st.productIDs.includes(id))) { p.status = 'active'; p.pauseReason = ''; return }
+  if (C.isOccasional(p) || s.steps.some(st => st.productIDs.includes(id))) { p.status = 'active'; p.pauseReason = ''; return }
   C.applyChange(db, { title: `加入${p.name}`, reason: '你手動加入這項產品。', observeDays: 14, stopCondition: '刺痛、搔癢或泛紅就停用', successCriteria: '14 天沒有刺激反應', change: { action: 'add_product', productID: id } }, s, '你', true)
 }
 export function confirmIngredients(db, day, id, on) {
@@ -193,7 +222,7 @@ const byRule = (q, s) => { const r = C.answer(q, s); return r.text.startsWith(C.
 export function answerAI(db, day, questionID, text, extra = {}) {
   const i = db.chat.findIndex(m => m.id === questionID)
   if (i < 0) return
-  const s = snapOf(db, day), q = db.chat[i].text, why = extra.byApp ? null : C.checkPasted(text, s), base = { id: C.newID(), day, at: C.nowStamp(), fromUser: false }
+  const s = snapOf(db, day), q = db.chat[i].text, why = extra.byApp ? null : C.checkPasted(text, s) ?? B.bodyViolation(text), base = { id: C.newID(), day, at: C.nowStamp(), fromUser: false }
   db.chat.splice(i + 1, 0, why ? { ...base, ...byRule(q, s), notice: 'Gemini 的回答不符合安全規則，所以改用規則回答。' } : { ...base, text, evidence: [], model: extra.byApp ? undefined : 'Gemini', productIDs: extra.productIDs, byApp: extra.byApp })
 }
 /** AI 沒有回答成功時，用規則回答。 */
@@ -204,11 +233,57 @@ export function answerByRule(db, day, questionID, notice) {
 
 /** 存貼回來的 AI 回答。不符合安全規則就不存。 */
 export function savePasted(db, day, q, text) {
-  const t = text.trim(), why = t ? C.checkPasted(t, snapOf(db, day)) : '請先貼上 AI 的回答。'
+  const t = text.trim(), unsafe = t && B.bodyViolation(t), why = t ? C.checkPasted(t, snapOf(db, day)) ?? (unsafe ? `這段內容${unsafe}，不符合安全規則，所以沒有存。` : null) : '請先貼上 AI 的回答。'
   if (why) throw new Error(why)
   const base = { day, at: C.nowStamp() }
   db.chat.push({ ...base, id: C.newID(), fromUser: true, text: q }, { ...base, id: C.newID(), fromUser: false, text: t, evidence: [], model: '貼上' })
 }
+
+// ---------- 體態 ----------
+export function saveWeight(db, day, kg) {
+  if (!(kg >= 25 && kg <= 250)) throw new Error('請填 25 到 250 之間的公斤數。')
+  put(db.weights, { day, kg: Math.round(kg * 10) / 10 }, 'day')
+}
+export function saveBody(db, day, f) {
+  const year = Number(day.slice(0, 4)), num = v => Number.parseFloat(v)
+  const body = { sex: f.sex, birthYear: num(f.birthYear), heightCM: num(f.heightCM), targetKG: num(f.targetKG), activity: String(f.activity), deadline: f.deadline, checks: { ...f.checks } }
+  if (!(body.heightCM >= 120 && body.heightCM <= 220)) throw new Error('身高請填 120 到 220 公分。')
+  if (!(body.birthYear >= year - 100 && body.birthYear <= year - 10)) throw new Error('出生年請填西元年，例如 1990。')
+  if (!(body.targetKG >= 25 && body.targetKG <= 250)) throw new Error('請填目標體重。')
+  if (!body.deadline || C.daysSince(body.deadline, day) < 7) throw new Error('希望達成的日期，至少要在一週之後。')
+  const kg = num(f.weightKG)
+  if (f.weightKG !== f.oldKG || !db.weights.length) saveWeight(db, day, kg)
+  db.profile.body = body
+  db.profile.pregnancyRelated = f.pregnancyRelated
+}
+const lastFast = db => [...db.fasts].sort((a, b) => a.end - b.end).at(-1)
+/** 吃完最後一餐，開始算斷食。 */
+export function endEating(db, at) {
+  const f = lastFast(db)
+  if (f && f.start == null) f.end = at
+  else if (f && at <= f.start) throw new Error('最後一餐要在第一餐之後。')
+  else db.fasts.push({ id: C.newID(), end: at, start: null })
+  if (db.fasts.length > 400) db.fasts = db.fasts.slice(-400)
+}
+export function startEating(db, at) {
+  const f = lastFast(db)
+  if (!f || f.start != null) return
+  if (at <= f.end) throw new Error('第一餐要在上一次吃完之後。')
+  f.start = at
+}
+/** 身體不舒服：停止這次斷食，並休息幾天。 */
+export function restBody(db, day, why, at) {
+  const f = lastFast(db)
+  if (f && f.start == null) { if (at > f.end) f.start = at; else db.fasts = db.fasts.filter(x => x !== f) }
+  db.settings.bodyRest = { until: C.addDays(day, B.LIMIT.restDays), why }
+}
+/** AI 估完之後補上熱量。餐點改過就不套用，自己填過的份數也不蓋掉。 */
+export function setMealKcal(db, id, title, r) {
+  const m = db.diets.find(x => x.id === id)
+  if (!m || m.title !== title) return
+  Object.assign(m, { kcalLow: r.kcalLow, kcalHigh: r.kcalHigh, proteinG: r.proteinG, assume: r.assume, factors: { ...r.factors, ...m.factors } })
+}
+export const toggleDay = (db, key, x) => { db[key] = db[key].some(y => y.day === x.day) ? db[key].filter(y => y.day !== x.day) : [...db[key], x] }
 
 /** 自己標記照片外觀。 */
 export function markPhoto(db, photo, feature, level) {

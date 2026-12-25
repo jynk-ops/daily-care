@@ -54,7 +54,7 @@ button.row { width: 100%; text-align: left; gap: 12px; } button.row > .icon:last
 .round { width: 44px; height: 44px; border-radius: 50%; background: var(--inset); color: var(--accent); font-size: 22px; line-height: 1; flex: none; }
 .count { min-width: 84px; text-align: center; } .soft { color: var(--soft); }
 .info { display: flex; flex-direction: column; gap: 1px; }
-.trio { display: flex; gap: 10px; } .trio > * { flex: 1; background: var(--inset); border-radius: 12px; padding: 10px; } .trio .text { font-size: 15px; font-weight: 600; }
+.trio { display: flex; gap: 10px; } .trio > * { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; background: var(--inset); border-radius: 12px; padding: 10px; } .trio .text { font-size: 15px; font-weight: 600; }
 .level { display: flex; flex-direction: column; gap: 6px; }
 .bar { display: flex; gap: 4px; }
 .bar button { flex: 1; min-height: 44px; border-radius: 10px; background: var(--inset); color: var(--soft); font-size: 15px; font-weight: 500; }
@@ -103,5 +103,21 @@ dialog { border: 0; padding: 0; color: var(--ink); } dialog::backdrop { backgrou
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 84px); transform: translateX(-50%); background: var(--ink); color: var(--bg); border-radius: 99px; padding: 10px 18px; font-size: 15px; z-index: 9; white-space: nowrap; }
 .steps { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 10px; }
 .big { width: 84px; height: 84px; border-radius: 20px; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .saved { display: flex; align-items: center; gap: 6px; color: var(--accent); font-size: 15px; font-weight: 600; } .saved .icon { width: 20px; height: 20px; }
+.item { gap: 8px; } .item .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; min-height: 56px; } .item .note { display: block; } .item .chip { flex: none; }
+/* 女神新知、圓環和進度條 */
+.tip { background: linear-gradient(135deg, var(--warm-fill), var(--card)); } .tip-title { font: 600 21px/1.45 "Songti TC", "Noto Serif TC", ui-serif, serif; } .tip .link.small { font-size: 14px; margin: -8px 0; }
+.card.tip .note { color: var(--ink); } .try { border-top: 1px solid var(--warm-fill); padding-top: 10px; }
+.ring { position: relative; width: 190px; height: 190px; margin: 4px auto; } .ring svg { width: 100%; height: 100%; } .ring circle { fill: none; stroke-width: 9; } .ring-base { stroke: var(--inset); } .ring-on { stroke: var(--accent); stroke-linecap: round; }
+.ring div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 24px; } .ring b { font-size: 21px; }
+.meter { height: 10px; border-radius: 99px; background: var(--inset); overflow: hidden; } .card.sage .meter { background: var(--card); } .meter i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transform-origin: left; }
+.card.sage .trio > * { background: var(--card); } .eaten { display: flex; flex-direction: column; gap: 8px; }
+/* 動態效果 */
+.btn, .chip, .tick, .tabs button { transition: transform .12s ease, background-color .2s ease, color .2s ease; } .btn:active, .chip:active, .tick:active { transform: scale(.96); }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } } @keyframes pop { 0% { transform: scale(.4); } 60% { transform: scale(1.18); } } @keyframes slide { from { transform: translateY(40px); opacity: 0; } } @keyframes zoom { from { transform: scale(.94); opacity: 0; } } @keyframes fade { from { opacity: 0; } }
+@keyframes fill { from { stroke-dashoffset: 100; } } @keyframes grow { from { transform: scaleX(0); } } @keyframes draw { from { opacity: 0; } } @keyframes fall { 0% { opacity: 0; transform: translateY(-10vh) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), 75vh) rotate(260deg); } }
+.enter > * { animation: rise .38s cubic-bezier(.2, .8, .3, 1) backwards; } .enter > :nth-child(3) { animation-delay: .04s; } .enter > :nth-child(4) { animation-delay: .08s; } .enter > :nth-child(5) { animation-delay: .12s; } .enter > :nth-child(6) { animation-delay: .16s; } .enter > :nth-child(n + 7) { animation-delay: .2s; }
+.enter .ring-on { animation: fill .9s .2s ease-out backwards; } .enter .meter i { animation: grow .8s .25s ease-out backwards; } .enter .line, .enter .dot { animation: draw .8s .3s ease-out backwards; }
+.tick.pop i { animation: pop .34s ease-out; } .sheet[open] { animation: slide .26s cubic-bezier(.2, .8, .3, 1); } .modal[open] { animation: zoom .18s ease-out; } dialog::backdrop { animation: fade .2s ease-out; } .toast { animation: fade .2s ease-out; }
+.burst { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 8; } .burst i { position: absolute; top: 0; width: 12px; height: 16px; border-radius: 80% 0 80% 0; animation: fall 1.7s ease-in both; } .burst .p0 { background: #E7A9A0; } .burst .p1 { background: #F0CFA8; } .burst .p2 { background: #A9C4AD; }
+@media (prefers-reduced-motion: reduce) { *, ::backdrop { transition: none !important; animation: none !important; } }

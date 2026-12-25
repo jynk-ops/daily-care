@@ -154,7 +154,8 @@ export class Snapshot {
   }
   tags(id) { return tagsOf(this.ingredients.filter(i => i.productID === id).map(i => i.name)) }
   hasTag(p, list) { const t = this.tags(p.id); return list.some(x => t.has(x)) }
-  isExfoliating(p) { return ['acid', 'exfoliant', 'acidCleanser'].includes(p.category) || this.hasTag(p, ['aha', 'bha', 'pha']) }
+  /** noLabel 是拿不到成分表的產品，例如美容師調配的，由使用者說明有沒有酸類。 */
+  isExfoliating(p) { return p.noLabel?.acid === 'yes' || ['acid', 'exfoliant', 'acidCleanser'].includes(p.category) || this.hasTag(p, ['aha', 'bha', 'pha']) }
   isStrong(p) { return this.isExfoliating(p) || this.hasTag(p, ['retinoid', 'benzoylPeroxide', 'azelaic']) }
   /** 產品已經刪除又沒有記下性質時，當成用過酸，寧可多等幾天。 */
   wasExfoliating(u) { const p = this.product(u.productID); return u.exfoliating === true || (p ? this.isExfoliating(p) : u.exfoliating ?? true) }
@@ -276,7 +277,14 @@ function acidBlockersOf(s, irritation, care) {
   if (other) b.push(`今天已經用過${s.product(other.productID)?.name ?? '其他酸類或刺激性產品'}，不疊加`)
   if (!s.hasUsable('moisturizer', s.plan.evening)) b.push('晚上沒有可用的乳液，用酸後要能保濕')
   if (!s.products.some(x => x.category === 'sunscreen' && !x.isPlaceholder && usabilityIssues(x, s).length === 0)) b.push('還沒有確認可用的防曬，用酸後要確實防曬')
+  const unsure = unsureInUse(s)
+  if (unsure) b.push(`不確定${unsure.name}有沒有酸類，要先問清楚`)
   return [...b, ...personalBlockers(s.profile)]
+}
+/** 正在用、但不確定有沒有酸類的產品。問清楚前不恢復酸類，避免疊加。 */
+function unsureInUse(s) {
+  const from = addDays(s.day, -RULE.procedureRestDays)
+  return s.products.find(p => p.noLabel?.acid === 'unknown' && ((p.status === 'active' && s.steps.some(st => st.productIDs.includes(p.id))) || s.usages.some(u => u.productID === p.id && u.day >= from)))
 }
 
 /** 產品現在能不能用。空的代表可以。 */
@@ -293,6 +301,7 @@ export function usabilityIssues(p, s) {
     if (p.expiresOn && p.expiresOn < s.day) out.push('已過期')
     if (!p.toleranceConfirmed) out.push('還沒確認用了沒有不適')
   }
+  if (p.noLabel?.acid === 'unknown' && s.profile.pregnancyRelated === true) out.push('不確定成分，要先問醫師能不能用')
   if (p.status !== 'adverse' && s.reactions.some(r => r.productID === p.id && r.resolvedOn == null)) out.push('有還沒恢復的不良反應')
   if (s.profile.pregnancyRelated === true && s.hasTag(p, ['retinoid', 'hydroquinone'])) out.push('懷孕、備孕或哺乳時不使用這類成分')
   return out
@@ -379,6 +388,8 @@ export function blockReason(c, s) {
       if (s.day < s.acidEarliest) return `${short(s.acidEarliest)} 前是修護期`
       const why = unstable(s) ?? personalBlockers(s.profile)[0]
       if (why) return why
+      const unsure = unsureInUse(s)
+      if (unsure) return `不確定${unsure.name}有沒有酸類，要先問清楚`
       const al = last(s.last(RULE.alarmAcidRestDays), hasSeriousAlarm)
       if (al) return `${short(al.day)} 有需要就醫的狀況，${RULE.alarmAcidRestDays} 天內不用酸`
       p = s.product(c.productID ?? acid?.productID)
@@ -420,7 +431,9 @@ export function blockReason(c, s) {
       if (!p.toleranceConfirmed) return `${p.name}要先完成局部測試`
       // 已經在另一段保養用的產品，不算新加的。
       if (replacing || (c.exact && p.status === 'active' && inPlan(s, p))) return null
-      const v = last(s.versions, x => ['add_product', 'resume_product', 'start_acid'].includes(x.change?.action) && x.withdrawnOn == null)
+      // 以前就在用、沒有不適的產品不算新產品，不受一次只加一種的限制。
+      if (p.usedBefore) return null
+      const v = last(s.versions, x => ['add_product', 'resume_product', 'start_acid'].includes(x.change?.action) && x.withdrawnOn == null && !s.product(x.change.productID)?.usedBefore)
       return v && daysSince(s.day, v.effectiveDay) < 7 ? '7 天內才加過產品，一次只加一種' : null
     }
   }
@@ -761,7 +774,7 @@ export function newPlan(change, s) {
   }
   const after = new Snapshot({ ...s, products: s.products.map(x => changed.find(y => y.id === x.id) ?? x), plan })
   // 暫停和減少只看這次有沒有造成新問題，不能被原本就有的問題擋住。
-  const old = isConservative(c.action) ? violations(s.plan, s) : []
+  const old = isConservative(c.action) || c.exact ? violations(s.plan, s) : []
   const bad = violations(plan, after).find(x => !old.includes(x))
   if (bad) throw new Error(bad)
   return { plan, products: changed }

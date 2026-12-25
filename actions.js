@@ -39,10 +39,24 @@ export function toggleExtra(db, day, slot, productID) {
 /** 把一項產品排進早晨或晚間的每日步驟。fine 代表使用者剛確認以前用過沒有不適。 */
 export function addToSlot(db, day, slot, id, fine) {
   const p = find(db, id)
-  if (fine) p.toleranceConfirmed = true
+  if (fine) p.toleranceConfirmed = p.usedBefore = true
   const s = snapOf(db, day)
   if (fine && C.usedIn(s, slot, p)) return
   C.applyChange(db, { title: `加入${p.name}`, reason: `你在「今日」加到${C.SLOT[slot]}。`, observeDays: 14, stopCondition: '刺痛、搔癢或泛紅就停用', successCriteria: '14 天沒有刺激反應', change: { action: 'add_product', productID: id, slot, exact: true } }, s, '你', true)
+}
+/** 拿不到成分表的產品，由使用者說明。acid：no 沒有、unknown 不確定、yes 有。 */
+export function confirmNoLabel(db, day, id, { acid, fine, slots = [] }) {
+  if (!['no', 'unknown', 'yes'].includes(acid)) throw new Error('請先選有沒有酸類。')
+  const p = find(db, id)
+  const why = C.usabilityIssues({ ...p, noLabel: { acid }, status: 'active', ingredientsConfirmed: true, toleranceConfirmed: true }, snapOf(db, day))[0]
+  if (why && acid !== 'yes') throw new Error(`現在還不能每天用：${why}。`)
+  p.noLabel = { acid, on: day }
+  p.isPlaceholder = false
+  if (snapOf(db, day).isStrong(p)) { Object.assign(p, { ingredientsConfirmed: false, status: 'paused', pauseReason: '含酸類或刺激性成分' }); return }
+  Object.assign(p, { ingredientsConfirmed: true, toleranceConfirmed: !!fine, usedBefore: !!fine, pauseReason: '' })
+  if (!fine) { Object.assign(p, { status: 'patchTest', patchTestStart: day }); return }
+  p.status = 'active'
+  if (p.category !== 'mask') for (const slot of slots) if (!C.usedIn(snapOf(db, day), slot, p)) addToSlot(db, day, slot, id)
 }
 export function removeFromSlot(db, day, slot, id) {
   const p = find(db, id)
@@ -98,6 +112,7 @@ export function confirmIngredients(db, day, id, on) {
 export function confirmTolerance(db, day, id, on) {
   const p = find(db, id)
   p.toleranceConfirmed = on
+  p.usedBefore = on
   if (on && p.status === 'patchTest' && !snapOf(db, day).isStrong(p)) setStatus(db, day, id, 'active')
 }
 export function finishPatchTest(db, day, id) {
@@ -113,6 +128,7 @@ export function saveProduct(db, id, { name, category, text, source = 'user', eng
   const old = id && find(db, id)
   const p = old ?? { id: C.newID(), englishName: '', purpose: '', howToUse: '', caution: '', toleranceConfirmed: false, frequency: '', areas: '', pauseReason: '' }
   if (old?.isPlaceholder) p.caution = ''
+  delete p.noLabel
   Object.assign(p, { name: name.trim(), category, isPlaceholder: false, ingredientsConfirmed: false, status: 'needsIngredients' })
   if (english && !p.englishName) p.englishName = english
   if (!old) db.products.push(p)

@@ -1,0 +1,366 @@
+{
+ "sources": [
+  {
+   "id": "bjgp-nice-ng198-skincare",
+   "topic": "清潔",
+   "title": "New NICE guidance on acne vulgaris: implications for first-line management in primary care",
+   "publisher": "British Journal of General Practice",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8686441/",
+   "publishedAt": "2021-11-26",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "guideline",
+   "summary": "NICE 痤瘡指引建議長痘的人每天用兩次非鹼性的合成潔膚產品，不要用傳統鹼性皂。\n保養品和防曬要選不含油、不致粉刺的，妝在當天結束前卸掉。",
+   "limits": "這是期刊整理 NICE NG198 的文章，不是指引原文，合成潔膚產品的研究也有限。",
+   "tags": [
+    "cleanser",
+    "acne",
+    "guideline"
+   ],
+   "verified": true
+  },
+  {
+   "id": "aad-acne-tips-picking",
+   "topic": "不要擠壓",
+   "title": "Acne: Tips for managing",
+   "publisher": "AAD",
+   "url": "https://www.aad.org/public/diseases/acne/skin-care/tips",
+   "publishedAt": "2022-11-16",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "guideline",
+   "summary": "不要摸、摳或擠痘痘，這樣會好得更慢，也更容易留下疤痕和深色痘印。\n長痘的人要避開會刺激皮膚的產品，包括收斂水、化妝水和去角質產品。",
+   "limits": "這是學會寫給大眾的衛教，不是單一臨床試驗的結果。",
+   "tags": [
+    "picking",
+    "scar",
+    "acne"
+   ],
+   "verified": true
+  },
+  {
+   "id": "jdd-ceramide-acne-trial",
+   "topic": "保濕與屏障",
+   "title": "Ceramide-Containing Adjunctive Skin Care for Skin Barrier Restoration During Acne Vulgaris Treatment",
+   "publisher": "Journal of Drugs in Dermatology",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/37276158/",
+   "publishedAt": "2023-06-01",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "trial",
+   "summary": "這項雙盲試驗的受試者都在用含 A 酸類成分和過氧化苯的痘痘藥。\n搭配神經醯胺潔膚和乳液的人，乾燥、泛紅和脫屑比較輕，皮膚屏障也恢復得比較快。",
+   "limits": "只讀到摘要，受試者都在用處方藥，不能推論神經醯胺單獨就能治痘。",
+   "tags": [
+    "ceramide",
+    "moisturizer",
+    "barrier"
+   ],
+   "verified": true
+  },
+  {
+   "id": "antioxidants-niacinamide-review",
+   "topic": "菸鹼醯胺",
+   "title": "Mechanistic Insights into the Multiple Functions of Niacinamide: Therapeutic Implications and Cosmeceutical Applications in Functional Skincare Products",
+   "publisher": "Antioxidants",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11047333/",
+   "publishedAt": "2024-03-30",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "review",
+   "summary": "菸鹼醯胺能促進皮膚製造神經醯胺，幫忙維持屏障，也可能減少出油和色素沉著。\n文中整理的測試顯示，濃度 5% 以內沒有出現刺激反應。",
+   "limits": "這是敘述性回顧，部分作者任職於相關產品公司，敏感肌的反應仍可能不同。",
+   "tags": [
+    "niacinamide",
+    "barrier",
+    "pigmentation"
+   ],
+   "verified": true
+  },
+  {
+   "id": "cochrane-topical-acids-acne",
+   "topic": "水楊酸",
+   "title": "Topical azelaic acid, salicylic acid, nicotinamide, sulphur, zinc and fruit acid (alpha-hydroxy acid) for acne",
+   "publisher": "Cochrane Database of Systematic Reviews",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7193765/",
+   "publishedAt": "2020-05-01",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "review",
+   "summary": "這份回顧收錄 49 項試驗，水楊酸、菸鹼醯胺和果酸治痘的證據品質大多偏低或很低。\n所以這些成分可以當輔助保養，但不能保證有效。",
+   "limits": "文獻只收到 2019 年 5 月，多數比較只有一兩項小型試驗。",
+   "tags": [
+    "bha",
+    "aha",
+    "niacinamide",
+    "acne"
+   ],
+   "verified": true
+  },
+  {
+   "id": "ppp-glycolic-acid-uv",
+   "topic": "果酸與防曬",
+   "title": "Topical glycolic acid enhances photodamage by ultraviolet light",
+   "publisher": "Photodermatology, Photoimmunology & Photomedicine",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/12713551/",
+   "publishedAt": "2003-02",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "trial",
+   "summary": "連續 4 週使用 10% 甘醇酸後，皮膚對紫外線更敏感，也更容易曬傷。\n停用一週後再檢查，這個差異就看不到了。",
+   "limits": "只讀到摘要，受試者是 29 位白人，測試部位是背部，沒有測乳酸和杏仁酸。",
+   "tags": [
+    "aha",
+    "glycolic-acid",
+    "sunscreen"
+   ],
+   "verified": true
+  },
+  {
+   "id": "tfda-aha-bha-limits",
+   "topic": "果酸與水楊酸法規",
+   "title": "化粧品成分使用限制表修正規定",
+   "publisher": "台灣食藥署 TFDA",
+   "url": "https://www.fda.gov.tw/tc/includes/GetFile.ashx?id=f638979583360417259",
+   "publishedAt": "2025-11-06",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "regulator",
+   "summary": "化粧品裡的果酸 pH 值原則上不能低於 3.5，水楊酸上限是 2%。\n果酸警語要求敏感肌先做測試，皮膚有傷口或紅腫時不能用。\n使用後必須防曬，一個星期內避免曝曬。",
+   "limits": "這個版本從 2027 年 10 月 1 日起生效，低濃度果酸只用來調整 pH 值時可以不標警語。",
+   "tags": [
+    "aha",
+    "bha",
+    "sunscreen",
+    "regulation",
+    "patch-test"
+   ],
+   "verified": true
+  },
+  {
+   "id": "aad-safe-exfoliation",
+   "topic": "多種酸與去角質疊加",
+   "title": "How to safely exfoliate at home",
+   "publisher": "AAD",
+   "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/routine/safely-exfoliate-at-home",
+   "publishedAt": "2026-02-06",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "guideline",
+   "summary": "乾燥、敏感或長痘的皮膚只適合溫和去角質，去角質過度會讓皮膚發紅、受刺激。\n正在用 A 醇、A 酸或過氧化苯時再去角質，可能會更乾，甚至冒痘。\n有傷口或曬傷時不要去角質。",
+   "limits": "頁面沒有直接比較同時用多種酸的風險，也沒有給出適用所有人的次數上限。",
+   "tags": [
+    "exfoliation",
+    "aha",
+    "bha",
+    "retinoid",
+    "irritation"
+   ],
+   "verified": true
+  },
+  {
+   "id": "aad-sunscreen-faq",
+   "topic": "防曬",
+   "title": "Sunscreen FAQs",
+   "publisher": "AAD",
+   "url": "https://www.aad.org/media/stats-sunscreen",
+   "publishedAt": "2026-12-14",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "guideline",
+   "summary": "防曬要選廣效、防水、SPF 30 以上的產品，臉部至少用 1 茶匙。\n在戶外每 2 小時補一次，擦乾身體或流汗後也要補。\n敏感肌可以選含氧化鋅或二氧化鈦的物理性防曬。",
+   "limits": "這是一般大眾的建議，沒有針對痘痘肌比較不同產品。",
+   "tags": [
+    "sunscreen",
+    "sensitive-skin"
+   ],
+   "verified": true
+  },
+  {
+   "id": "dpc-sleep-stress-acne",
+   "topic": "睡眠與壓力",
+   "title": "Sleep Disturbances and Acne: A Comprehensive Review",
+   "publisher": "Dermatology Practical & Conceptual",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12615111/",
+   "publishedAt": "2025-10-01",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "review",
+   "summary": "睡不好、壓力大和痘痘有關聯，而且可能互相影響。\n目前還不能證明睡不好就會直接造成痘痘。",
+   "limits": "收錄的多半是橫斷面和病例對照研究，看得出關聯，看不出因果。",
+   "tags": [
+    "sleep",
+    "stress",
+    "acne"
+   ],
+   "verified": true
+  },
+  {
+   "id": "jaadi-diet-acne",
+   "topic": "高升糖飲食、牛奶與乳清蛋白",
+   "title": "Diet and acne: A systematic review",
+   "publisher": "JAAD International",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8971946/",
+   "publishedAt": "2022-03-29",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "review",
+   "summary": "高升糖飲食和痘痘有關，影響不大，但有隨機試驗支持。\n牛奶的研究結果不一致，部分觀察性研究發現脫脂牛奶和痘痘有關。\n乳清蛋白只有一項問卷調查顯示有關，沒有介入試驗。",
+   "limits": "乳製品和乳清蛋白的證據多半是觀察性研究，不能當成必須忌口的理由。",
+   "tags": [
+    "diet",
+    "glycemic",
+    "dairy",
+    "whey"
+   ],
+   "verified": true
+  },
+  {
+   "id": "jcad-pih-acne",
+   "topic": "發炎後色素沉著",
+   "title": "Managing Post-inflammatory Hyperpigmentation in Patients with Acne",
+   "publisher": "Journal of Clinical and Aesthetic Dermatology",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8565877/",
+   "publishedAt": "2021",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "review",
+   "summary": "褐色痘印如果在表皮，可能持續 6 到 12 個月，比較深的可能要好幾年。\n每天防曬有幫助，保養品造成的刺激也可能留下新的色素沉著，所以要選溫和的產品。",
+   "limits": "這是簡短的臨床文章，引用的防曬研究對象以非裔和西語裔女性為主。",
+   "tags": [
+    "pih",
+    "pigmentation",
+    "sunscreen"
+   ],
+   "verified": true
+  },
+  {
+   "id": "jcd-post-acne-erythema",
+   "topic": "發炎後紅斑",
+   "title": "Treatment protocols and efficacy of light and laser treatments in post-acne erythema",
+   "publisher": "Journal of Cosmetic Dermatology",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/34985175/",
+   "publishedAt": "2022-02",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "review",
+   "summary": "紅色痘印和微血管擴張、表皮變薄有關，通常會自己淡掉，但也可能持續好幾個月。\n光療和雷射可能有幫助，要不要做請跟皮膚科醫師討論。",
+   "limits": "只讀到摘要，內容以雷射和光療為主，沒有評估一般保養品。",
+   "tags": [
+    "pie",
+    "erythema"
+   ],
+   "verified": true
+  },
+  {
+   "id": "aad-chemical-peel-aftercare",
+   "topic": "療程後照護",
+   "title": "Chemical peels: FAQs",
+   "publisher": "AAD",
+   "url": "https://www.aad.org/public/cosmetic/younger-looking/chemical-peels-faqs",
+   "publishedAt": null,
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "guideline",
+   "summary": "淺層換膚大約 1 到 7 天恢復，這段期間要保濕，不要抓，也不要摳痂皮。\n皮膚癒合前不要化妝，癒合後每天防曬。\n如果出現灼熱、發癢或腫脹，請聯絡皮膚科醫師。",
+   "limits": "這頁講的是化學換膚，沒有談清粉刺，清粉刺後的照護要以施作人員的指示為準。",
+   "tags": [
+    "aftercare",
+    "peel",
+    "sunscreen"
+   ],
+   "verified": true
+  },
+  {
+   "id": "cureus-exosome-review",
+   "topic": "外泌體證據",
+   "title": "Efficacy of Exosome-Based Therapies for Skin Rejuvenation: A Systematic Review of Human Studies",
+   "publisher": "Cureus",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/41756341/",
+   "publishedAt": "2026-02-24",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "review",
+   "summary": "19 項人體研究顯示，外泌體短期內可能改善保濕、彈性和細紋，但多數研究沒有隨機分組。\n外用的安全性大致良好，超出核准用途的注射則有風險通報。",
+   "limits": "只讀到摘要，研究做法差異大、追蹤時間短，也不是針對敏感痘痘肌。",
+   "tags": [
+    "exosome",
+    "evidence"
+   ],
+   "verified": true
+  },
+  {
+   "id": "tfda-exosome-rules",
+   "topic": "外泌體法規",
+   "title": "檢送含外泌體成分化粧品管理原則流程圖1份（如附件），請查照。",
+   "publisher": "台灣食藥署 TFDA",
+   "url": "https://cosmeticregulation.fda.gov.tw/rules_info.php?ms=ZXFfSUQ9Mzgx",
+   "publishedAt": "2025-10-29",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "regulator",
+   "summary": "人類來源的外泌體要通過食藥署個案審查，才能加進化粧品。\n植物和微生物來源的成分科學證據不足，不能宣稱是外泌體。\n產品要宣稱外泌體，成分名稱必須寫清楚物種來源。",
+   "limits": "這是管理規定，符合規定不代表產品有抗老或治痘的效果。",
+   "tags": [
+    "exosome",
+    "regulation"
+   ],
+   "verified": true
+  },
+  {
+   "id": "aad-test-products",
+   "topic": "局部耐受性測試",
+   "title": "How to test skin care products",
+   "publisher": "AAD",
+   "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products",
+   "publishedAt": "2021-08-10",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "guideline",
+   "summary": "新產品先擦在手臂內側或手肘彎處，大小約一個硬幣，每天兩次，連續 7 到 10 天。\n沒有反應再開始用，有反應就輕輕洗掉，之後不要再用。\n洗面乳這類要沖掉的產品，停留約 5 分鐘或照標示。",
+   "limits": "在家測試不能取代醫師做的過敏貼布測試，手臂沒反應也不保證臉部沒事。",
+   "tags": [
+    "patch-test",
+    "sensitive-skin"
+   ],
+   "verified": true
+  },
+  {
+   "id": "aad-acne-wont-clear",
+   "topic": "改善時間與就醫時機",
+   "title": "9 things to try when acne won't clear",
+   "publisher": "AAD",
+   "url": "https://www.aad.org/public/diseases/acne/diy/wont-clear",
+   "publishedAt": "2023-09-12",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "guideline",
+   "summary": "有效的痘痘產品通常 4 到 6 週會看到改善，要 2 到 3 個月或更久才會明顯變乾淨。\n有很深的囊腫或結節，或是用了開架產品沒有改善，就該看皮膚科。",
+   "limits": "各來源的週數略有不同，這頁寫 4 到 6 週，AAD 另一頁寫 6 到 8 週。",
+   "tags": [
+    "timeline",
+    "acne",
+    "see-doctor"
+   ],
+   "verified": true
+  },
+  {
+   "id": "aad-rash-warning-signs",
+   "topic": "緊急徵兆",
+   "title": "Rash 101 in adults: When to seek medical treatment",
+   "publisher": "AAD",
+   "url": "https://www.aad.org/public/everyday-care/itchy-skin/rash/rash-101",
+   "publishedAt": "2024-01-22",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "guideline",
+   "summary": "呼吸或吞嚥困難，或是眼睛、嘴唇腫起來，要立刻去急診。\n疹子快速擴散、起水泡、會痛或合併發燒，要儘快就醫。\n流膿、黃色結痂、發熱、腫脹或有異味，可能是感染。",
+   "limits": "這是成人紅疹的一般警訊，沒有列出所有嚴重過敏的症狀。",
+   "tags": [
+    "emergency",
+    "allergy",
+    "infection",
+    "see-doctor"
+   ],
+   "verified": true
+  },
+  {
+   "id": "aad-pregnancy-skincare",
+   "topic": "懷孕時的成分注意",
+   "title": "Dermatologist-approved pregnancy skin care",
+   "publisher": "AAD",
+   "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/routine/pregnancy-skin-care",
+   "publishedAt": "2025-06-26",
+   "checkedAt": "2026-12-25",
+   "evidenceLevel": "guideline",
+   "summary": "懷孕時要避開 A 醇、A 酸、adapalene 這類維生素 A 衍生物，也要避開對苯二酚。\n濃度超過 2% 的水楊酸和過氧化苯要少用，使用前先問醫師。",
+   "limits": "這是一般衛教，懷孕、備孕或哺乳時仍要由醫師依個人狀況判斷。",
+   "tags": [
+    "pregnancy",
+    "retinoid",
+    "bha"
+   ],
+   "verified": true
+  }
+ ]
+}

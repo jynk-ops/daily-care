@@ -31,6 +31,19 @@ export function toggleStep(db, day, slot, item) {
     if (item.productID) put(db.usages, s.usage(day, slot, item.productID, item.manual ? s.product(item.productID)?.areas ?? '' : '全臉'))
   }
 }
+/** 把一步往前或往後移一格，之後每天都照這個順序。洗臉和防曬的位置固定。 */
+export function moveStep(db, day, slot, id, by) {
+  const ids = C.buildRoutine(snapOf(db, day))[slot].filter(i => !C.pinned(i)).map(i => i.id), at = ids.indexOf(id), to = ids[at + by]
+  if (at < 0 || to == null) return
+  const saved = [...db.settings.order?.[slot] ?? []]
+  ids.forEach((x, n) => { if (!saved.includes(x)) saved.splice(n ? saved.indexOf(ids[n - 1]) + 1 : 0, 0, x) })
+  saved.splice(saved.indexOf(id), 1)
+  saved.splice(saved.indexOf(to) + (by > 0 ? 1 : 0), 0, id)
+  db.settings.order = { ...db.settings.order, [slot]: saved }
+}
+/** 指定今晚要用哪一項，只管今天。 */
+export const wantTonight = (db, day, id) => { db.settings.want = { day, id } }
+export const resetOrder = (db, slot) => { db.settings.order = { ...db.settings.order, [slot]: [] } }
 /** 一次打卡全部。酸類和杜鵑花酸一定要自己打卡。 */
 export function completeAll(db, day, slot) {
   for (const i of C.buildRoutine(snapOf(db, day))[slot]) if (!i.manual && !db.completions.some(c => c.id === `${day}-${slot}-${i.id}`)) toggleStep(db, day, slot, i)

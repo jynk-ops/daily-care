@@ -264,15 +264,25 @@ function todo() {
 const rowLink = (t, f, lead, sub) => h('button', { class: 'row', onclick: f }, lead, h('span', { class: 'grow' }, t, sub && h('span', { class: 'note', style: { display: 'block' } }, sub)), icon('next'))
 const isDone = (slot, i) => db.completions.some(c => c.id === `${snap.day}-${slot}-${i.id}`)
 const cheer = slot => { if (routine[slot].length && routine[slot].every(i => isDone(slot, i))) celebrate() }
+/** 調整順序的畫面。移了就存，之後每天都照這個順序。 */
+function orderCard(slot) {
+  const items = routine[slot], mid = items.filter(i => !C.pinned(i)), done = () => { view.open.delete(`o-${slot}`); render() }
+  const mover = (i, t, by, off) => h('button', { class: 'chip', type: 'button', disabled: off, 'aria-label': `${t}，${i.name}`, onclick: () => change(d => A.moveStep(d, today(), slot, i.id, by)) }, t)
+  return card(h('div', { class: 'head' }, h('h2', {}, `${C.SLOT[slot]}的順序`)), note('移好就會自動存，之後每天都照這個順序。'),
+    items.map((i, n) => h('div', { class: 'move' }, h('span', { class: 'num' }, String(n + 1)), h('span', { class: 'grow' }, i.name, C.pinned(i) && h('span', { class: 'note' }, C.pinned(i) === 'first' ? '洗臉固定在第一步' : '防曬固定在最後一步')), !C.pinned(i) && [mover(i, '上移', -1, i === mid[0]), mover(i, '下移', 1, i === mid.at(-1))])),
+    btn('完成', done), db.settings.order?.[slot]?.length > 0 && btn('恢復建議順序', () => change(d => A.resetOrder(d, slot)), 'quiet'))
+}
 function slotCard(slot) {
+  if (view.open.has(`o-${slot}`)) return orderCard(slot)
   const items = routine[slot], done = items.filter(i => isDone(slot, i)).length, left = items.filter(i => !i.manual && !isDone(slot, i)).length
   const all = items.length > 0 && done === items.length && !view.open.has(`s-${slot}`)
   return card(h('div', { class: 'row' }, icon(slot === 'morning' ? 'sun' : 'moon', 'icon lead'), h('h2', { class: 'grow' }, C.SLOT[slot]), h('span', { class: 'note' }, `${done} 項，共 ${items.length} 項`)),
     h('div', { class: 'dots', 'aria-hidden': 'true' }, items.map((_, i) => h('i', { class: i < done ? 'on' : '' }))),
-    all ? link('都完成了，看步驟', () => { view.open.add(`s-${slot}`); render() }) : items.map(i => { const on = isDone(slot, i); return h('div', { class: 'step' }, thumb(snap.product(i.productID) ?? i), h('div', { class: 'grow' }, h('p', { class: 'text bold' }, i.name + (i.optional ? '（可省略）' : '')), note(i.instruction), i.optional && !i.picked && link('拿掉', () => takeOut(slot, i))), h('button', { class: 'tick' + (on ? ' on' : '') + (view.pop === `${slot}${i.id}` ? ' pop' : ''), 'aria-pressed': String(on), 'aria-label': `${on ? '取消打卡' : '打卡'}，${i.name}`, onclick: () => { view.pop = on ? null : `${slot}${i.id}`; change(d => A.toggleStep(d, today(), slot, i)); view.pop = null; if (!on) cheer(slot) } }, h('i', {}, on && icon('check')))) }),
+    all ? link('都完成了，看步驟', () => { view.open.add(`s-${slot}`); render() }) : items.map((i, n) => { const on = isDone(slot, i); return h('div', { class: 'step' }, h('span', { class: 'num' }, String(n + 1)), thumb(snap.product(i.productID) ?? i), h('div', { class: 'grow' }, h('p', { class: 'text bold' }, i.name + (i.optional ? '（可省略）' : '')), note(i.instruction), i.optional && !i.picked && link('拿掉', () => takeOut(slot, i))), h('button', { class: 'tick' + (on ? ' on' : '') + (view.pop === `${slot}${i.id}` ? ' pop' : ''), 'aria-pressed': String(on), 'aria-label': `${on ? '取消打卡' : '打卡'}，${i.name}`, onclick: () => { view.pop = on ? null : `${slot}${i.id}`; change(d => A.toggleStep(d, today(), slot, i)); view.pop = null; if (!on) cheer(slot) } }, h('i', {}, on && icon('check')))) }),
     !all && extras(slot, items).map(p => h('div', { class: 'step' }, thumb(p), h('div', { class: 'grow' }, h('p', { class: 'text bold' }, p.name), h('p', { class: 'note' + (snap.isStrong(p) ? ' warm' : '') }, snap.isStrong(p) ? '今天另外用的，含酸類或刺激性成分' : '今天另外用的'), tooLong(p)), h('button', { class: 'tick on', 'aria-pressed': 'true', 'aria-label': `取消打卡，${p.name}`, onclick: () => change(d => A.toggleExtra(d, today(), slot, p.id)) }, h('i', {}, icon('check'))))),
     left > 1 && btn('全部完成', () => { change(d => A.completeAll(d, today(), slot)); cheer(slot) }),
-    !all && routine.mode !== 'stop' && btn('加入保養品', () => pickProduct(slot), 'quiet'))
+    !all && routine.mode !== 'stop' && btn('加入保養品', () => pickProduct(slot), 'quiet'),
+    items.filter(i => !C.pinned(i)).length > 1 && link('調整順序', () => { view.open.add(`o-${slot}`); render() }))
 }
 /** 今天這一段另外用、不在步驟裡的產品。 */
 const extras = (slot, items) => snap.usages.filter(u => u.day === snap.day && u.slot === slot && !items.some(i => i.productID === u.productID)).map(u => snap.product(u.productID)).filter(Boolean)
@@ -307,6 +317,15 @@ async function place(p, slots, today_ = true) {
 }
 /** 需要時才用的，記下今天用了。 */
 async function useToday(p, slot) {
+  // 晚上可以先指定，排進步驟後再打卡。
+  if (slot === 'evening' && C.isOccasional({ ...p, category: snap.isExfoliating(p) ? 'mask' : p.category }) && !routine.evening.some(i => i.productID === p.id)) {
+    const no = C.tonight(snap, p.id), pick = await modal(p.name, no ? `今晚還不能排進步驟。\n原因是${no}。\n已經用了就記下來，之後會避開。` : '要排進今晚的步驟，還是已經用過了？\n排進去後，會換掉今晚原本加的那一項。', [['取消', null, 'quiet'], ['已經用了', 'used', no ? '' : 'quiet'], !no && ['排進今晚', 'plan']].filter(Boolean))
+    if (!pick) return false
+    if (pick === 'plan') { if (change(d => A.wantTonight(d, today(), p.id)) === false) return false; toast('已排進今晚'); return true }
+    if (change(d => A.toggleExtra(d, today(), slot, p.id)) === false) return false
+    toast('已記下今天用了')
+    return true
+  }
   const why = snap.isStrong(p) ? '這項有刺激性，今天沒有排它。\n還沒用的話，請照今天的安排就好。\n已經用了就記下來，之後會避開。' : !p.ingredientsConfirmed ? '成分還沒確認，皮膚不穩時先不要用。' : C.usabilityIssues(p, snap)[0]
   if (why && await modal(p.name, why, [['取消', null, 'quiet'], ['今天用了', true]]) !== true) return false
   if (change(d => A.toggleExtra(d, today(), slot, p.id)) === false) return false
@@ -939,15 +958,13 @@ function guidePage() {
   const base = { ...A.emptyLog(today()), dryness: 1, redness: 0, itch: 0, sting: 0, texture: 0, marks: 0, newAcne: 0, inflamedAcne: 0, wound: false, peeling: false, procedure: false }, day = snap.acidEarliest > today() ? snap.acidEarliest : today()
   const plan = more_ => { const logs = [3, 2, 1, 0].map(n => ({ ...base, ...(n ? {} : more_), day: C.addDays(day, -n) })); return C.buildRoutine(new C.Snapshot({ ...snap, day, logs, usages: [], completions: [], reactions: [] })) }
   const list = a => h('ol', { class: 'steps' }, a.map(t => h('li', {}, spaced(t)))), usual = plan({}), fixed = usual.evening.filter(i => !i.optional && !i.picked), azelaic = snap.products.some(p => snap.isAzelaic(p) && !bad(p))
-  // 只列和平常晚上不一樣的地方。
-  const differs = r => { const add = r.evening.filter(i => i.picked), swap = fixed.some(i => i.category !== 'moisturizer' && !r.evening.some(x => x.productID === i.productID)); return [add.length ? add.map(i => `加${i.name}${i.id === 'spot' ? '，只擦痘痘' : ''}。`).join('\n') : r.mode === 'repair' ? '不加任何一項，只留洗臉和乳液。' : '不用多加。', swap && '洗臉改用無酸的。'].filter(Boolean).join('\n') }
   return ['我的保養標準', '用你現在有的保養品算出來的',
     card(head('五個原則'), list(['每天固定洗臉和擦乳液，早上加防曬。', '一晚只加一項，不把全部都擦上去。', '酸類一週最多一次，擦酸那晚洗臉改用無酸的。', '皮膚明顯刺激時，只留基本保養。', '新產品一次只測一種，先試 7 天。'])),
     card(head('每天早上'), list(usual.morning.map(i => i.name + (i.optional ? '（可省略）' : '')))),
     card(head('每天晚上'), list(fixed.map(i => i.name))),
-    card(head('晚上再加哪一項'), CASES.map(([t, m]) => { const r = plan(m); return h('div', { class: 'case' }, h('div', { class: 'head' }, h('p', { class: 'text bold' }, t), tag(C.MODE[r.mode], ['repair', 'soothe'].includes(r.mode) ? 'warm' : '')), note(spaced(differs(r)))) })),
+    card(head('晚上再加哪一項'), note('粗體是那晚多加的，照編號的順序用。'), CASES.map(([t, m]) => { const r = plan(m); return h('div', { class: 'case' }, h('div', { class: 'head' }, h('p', { class: 'text bold' }, t), tag(C.MODE[r.mode], ['repair', 'soothe'].includes(r.mode) ? 'warm' : '')), r.mode === 'repair' && note('不加任何一項，只留基本保養。'), h('ol', { class: 'steps small' }, r.evening.map(i => h('li', { class: i.picked ? 'bold' : '' }, spaced(i.name + (i.id === 'spot' ? '，只擦痘痘' : '')))))) })),
     azelaic && card(head('杜鵑花酸'), list(['開始前，先問過醫師或藥師。', '膚況平穩的晚上才排，先隔一天擦一次。', '前兩週不排其他酸類。', '刺痛、脫皮或明顯泛紅就停，恢復 3 天後再排。', '醫師說可以每晚擦，滿兩週後才改。'])),
-    note('面膜和儀器都可以跳過，同一項也不會連著用。\n實際以「保養」頁當天的安排為準。')]
+    note('面膜和儀器都可以跳過，同一項也不會連著用。\n順序照你在「保養」頁排的，實際以當天的安排為準。')]
 }
 
 const PAGES = { guide: guidePage, me: mePage, ai: aiPage, tips: tipsPage, product: productPage, profile: profilePage, versions: versionsPage, sources: sourcesPage, privacy: privacyPage, backup: backupPage }

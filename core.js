@@ -147,7 +147,7 @@ export class Snapshot {
     const plan = last(db.plans, p => p.isActive)
     if (!db.profile || !plan) throw new Error('還沒有匯入初始資料')
     return new Snapshot({
-      day, profile: db.profile, plan, products: by(db.products, 'id'), ingredients: db.ingredients,
+      day, order: db.settings?.order ?? {}, want: db.settings?.want?.day === day ? db.settings.want.id : null, profile: db.profile, plan, products: by(db.products, 'id'), ingredients: db.ingredients,
       logs: win(db.logs), usages: win(db.usages), completions: win(db.completions),
       // 回頭看以前的日子時，之後才登記的恢復還不算。
       reactions: by(db.reactions.filter(x => x.day <= day).map(x => (x.resolvedOn != null && x.resolvedOn > day ? { ...x, resolvedOn: null } : x))), diets: win(db.diets), sleeps: win(db.sleeps),
@@ -538,7 +538,7 @@ function azelaicBlock(p, s) {
   const miss = missingForAcid(s.today), near = nearSigns(s), start = azelaicStart(s), used = last(s.usages, u => u.day < s.day && s.was(u, 'azelaic'))
   if (miss.length) return '今天還沒填' + join(miss)
   if (near) return near
-  if (p.withWash !== true && s.usages.some(u => u.day === s.day && s.was(u, 'wash'))) return '今天已經用含酸潔面洗過臉，不疊加'
+  if (p.withWash !== true && s.usages.some(u => u.day === s.day && u.slot === 'evening' && s.was(u, 'wash'))) return '今晚已經用含酸潔面洗過臉，不疊加'
   const every = p.nightly === true && start && daysSince(s.day, start) >= RULE.azelaicStartDays
   if (used && !every && daysSince(s.day, used.day) < 2) return '隔一天擦一次，昨晚擦過了'
   return null
@@ -585,7 +585,7 @@ function pickFocus(s, safety, k, level) {
   const since = kind => { const u = last(s.usages, x => x.day < s.day && s.was(x, kind)); return u ? daysSince(s.day, u.day) : 999 }, sinceMask = since('mask')
   const need = (k.dryness ?? 0) >= 2 || (k.redness ?? 0) >= 2 || (k.itch ?? 0) >= 1
   const maskWhy = count('mask') >= RULE.extrasPerWeek ? `這 7 天已經敷了 ${RULE.extrasPerWeek} 次` : sinceMask < (need ? RULE.maskGap : RULE.maskIdleGap) ? (need ? '昨晚敷過，隔一天再敷' : '膚況穩定，不用這麼常敷') : null
-  const mask = () => { const p = !maskWhy && best(s, usable(masks), waterScore(s, k)); return p ? give('mask', p, calmingFirst(k) ? '有泛紅、發癢或痘痘，挑舒緩的面膜。' : need ? '有點乾，敷面膜補水。' : '膚況穩定，敷一次保養。') : null }
+  const mask = () => { const p = !maskWhy && (usable(masks).find(x => x.id === s.want) ?? best(s, usable(masks), waterScore(s, k))); return p ? give('mask', p, calmingFirst(k) ? '有泛紅、發癢或痘痘，挑舒緩的面膜。' : need ? '有點乾，敷面膜補水。' : '膚況穩定，敷一次保養。') : null }
   const last_ = since('device')
   const deviceWhy = hot ? '有泛紅、刺痛或痘痘，加熱可能更紅' : count('device') >= RULE.extrasPerWeek ? `這 7 天已經用了 ${RULE.extrasPerWeek} 次` : last_ < RULE.deviceGap ? '昨晚用過，隔一天再用' : null
   const device = () => { const p = !deviceWhy && usable(devices)[0]; return p ? give('device', p, '沒有泛紅和痘痘，可以開溫熱幫助保濕。') : null }
@@ -603,6 +603,15 @@ function pickFocus(s, safety, k, level) {
   const started = azelaicStart(s), adapting = started && daysSince(s.day, started) < RULE.azelaicStartDays
   const needAcid = k.comedones || (k.marks ?? 0) >= 2
   const acidWhy = spotWhy ? spotWhy : !safety.acidAllowed ? safety.acidBlockers[0] : adapting ? '杜鵑花酸剛開始用，兩週內不加酸' : !needAcid ? '現在沒有明顯粉刺或痘印，不用擦酸' : null
+  // 使用者指定今晚要用的優先，但每一項自己的限制照樣檢查。
+  const want = [...acids, ...azelaic, ...masks, ...devices].find(p => p.id === s.want && ready(s, p))
+  if (want) {
+    const mine = '這是你指定今晚要用的。'
+    if (azelaic.includes(want) && !azelaicBlock(want, s) && !spotWhy) return give('azelaic', want, mine)
+    if (acids.includes(want) && !acidWhy) return give('acid', want, mine)
+    if (masks.includes(want) && !maskWhy) return give('mask', want, mine)
+    if (devices.includes(want) && !deviceWhy) return give('device', want, mine)
+  }
   if (!acidWhy) { const p = best(s, usable(acids), acidScore(s, k)); if (p) return give('acid', p, k.comedones ? '膚況平穩，而且有粉刺或顆粒感。' : '膚況平穩，而且有痘印。') }
   note(acids, acidWhy)
   if ((k.dryness ?? 0) >= 2) { const got = mask(); if (got) return got }
@@ -615,12 +624,25 @@ function pickFocus(s, safety, k, level) {
 }
 const FOCUS = {
   acid: ['acid', '等臉全乾，薄擦在需要的地方，避開眼周、嘴角和破皮處。\n持續刺痛就立刻洗掉。'],
-  azelaic: ['medicine', '等臉全乾，薄擦在長痘和有痘印的地方，再擦乳液。\n剛開始可能有點刺癢，太刺激就洗掉。'],
-  mask: ['mask', '洗臉後敷，照包裝寫的時間拿掉，再擦乳液。\n覺得癢、灼熱或刺痛就拿掉，用清水洗掉。'],
-  device: ['device', '擦完乳液後，用最低溫，避開眼周和痘痘。\n時間照說明書，覺得燙就停。'],
+  azelaic: ['medicine', '等臉全乾，薄擦在長痘和有痘印的地方。\n剛開始可能有點刺癢，太刺激就洗掉。'],
+  mask: ['mask', '照包裝寫的時間拿掉。\n覺得癢、灼熱或刺痛就拿掉，用清水洗掉。'],
+  device: ['device', '先擦保濕再開，用最低溫，避開眼周和痘痘。\n時間照說明書，覺得燙就停。'],
+}
+/** 洗臉固定第一步，防曬固定最後一步，其他的能自己排。 */
+export const pinned = i => (stepOf(i.category) === 'cleanser' ? 'first' : i.category === 'sunscreen' ? 'last' : null)
+/** 照使用者排的順序放。沒排過的步驟，跟在建議順序的前一步後面。 */
+function arrange(items, saved) {
+  const mid = items.filter(i => !pinned(i)), known = Array.isArray(saved) ? saved : [], out = mid.filter(i => known.includes(i.id)).sort((a, b) => known.indexOf(a.id) - known.indexOf(b.id))
+  mid.forEach((x, n) => { if (!known.includes(x.id)) out.splice(n ? out.indexOf(mid[n - 1]) + 1 : 0, 0, x) })
+  return [...items.filter(i => pinned(i) === 'first'), ...out, ...items.filter(i => pinned(i) === 'last')]
 }
 const FOCUS_RANK = { azelaic: 3, acid: 3, mask: 2, device: 4.2 }
 
+/** 指定今晚用這一項，排不排得進去。排不進去就回傳原因。 */
+export function tonight(s, id) {
+  const r = buildRoutine(new Snapshot({ ...s, want: id }))
+  return r.evening.some(i => i.productID === id) ? null : r.skipped.find(x => x.productID === id)?.reason ?? '今天的膚況先不適合'
+}
 export function buildRoutine(s) {
   const safety = assess(s)
   const r = { day: s.day, mode: 'stable', planVersion: s.plan.version, morning: [], evening: [], skipped: [], reasons: [], safety }
@@ -651,14 +673,17 @@ export function buildRoutine(s) {
   }
   for (const [id, reason] of focus.why) r.skipped.push({ slot: 'evening', productID: id, name: s.product(id).name, reason })
   r.level = level
+  r.morning = arrange(r.morning, s.order?.morning)
+  r.evening = arrange(r.evening, s.order?.evening)
+  const nth = r.evening.findIndex(i => i.id === focus.kind) + 1
   if (repair && focus.head) r.reasons.push(focus.head)
   if (safety.irritation.length) r.reasons.push('因為' + join(safety.irritation) + '，今天先修護。', '只留洗臉、乳液和防曬，穩定後會自動加回來。')
   else if (repair) r.reasons.push('先維持基本保養，建議給醫師看。')
   else if (level === 'unknown') r.reasons.push('還沒回報膚況，先排基本的。', '回報後，會從你有的保養品裡挑今晚要加哪一項。')
-  else r.reasons.push(focus.head ?? (focus.p ? `今晚加${focus.p.name}。` : '今晚不用多加，基本保養就好。'), focus.text ?? (level === 'calm' ? '膚況平穩，該用的這幾天都用過了。' : '有點刺激，先讓皮膚休息。'))
+  else r.reasons.push(focus.head ?? (focus.p ? `今晚加${focus.p.name}，排在第 ${nth} 步。` : '今晚不用多加，基本保養就好。'), focus.text ?? (level === 'calm' ? '膚況平穩，該用的這幾天都用過了。' : '有點刺激，先讓皮膚休息。'))
   const washed = s.usages.some(u => u.day === s.day && s.was(u, 'wash'))
   if (strong && soft && !washed && !repair) r.reasons.push('今晚洗臉改用無酸的，不要再用含酸潔面。')
-  if (washed && s.usages.some(u => u.day === s.day && s.wasStrong(u) && s.product(u.productID)?.withWash !== true)) r.reasons.push('今天刺激性產品和含酸潔面都用了，接下來幾天先只做基本保養。')
+  if (washed && s.usages.some(u => u.day === s.day && s.wasStrong(u) && s.product(u.productID)?.withWash !== true && (!s.was(u, 'azelaic') || s.usages.some(x => x.day === s.day && x.slot === 'evening' && s.was(x, 'wash'))))) r.reasons.push('今天刺激性產品和含酸潔面都用了，接下來幾天先只做基本保養。')
   if (!s.today && level !== 'unknown') r.reasons.push('今天還沒回報，先照最近一次的膚況排。')
   const y = lastUse(s, u => s.wasStrong(u))
   if (y && y.day === addDays(s.day, -1) && !repair) r.reasons.push('昨晚擦過刺激性產品，今天防曬要擦足。')

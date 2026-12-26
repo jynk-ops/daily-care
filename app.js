@@ -266,10 +266,10 @@ const isDone = (slot, i) => db.completions.some(c => c.id === `${snap.day}-${slo
 const cheer = slot => { if (routine[slot].length && routine[slot].every(i => isDone(slot, i))) celebrate() }
 /** 調整順序的畫面。移了就存，之後每天都照這個順序。 */
 function orderCard(slot) {
-  const items = routine[slot], mid = items.filter(i => !C.pinned(i)), done = () => { view.open.delete(`o-${slot}`); render() }
+  const items = C.orderList(snap, slot), mid = items.filter(i => !C.pinned(i)), done = () => { view.open.delete(`o-${slot}`); render() }
   const mover = (i, t, by, off) => h('button', { class: 'chip', type: 'button', disabled: off, 'aria-label': `${t}，${i.name}`, onclick: () => change(d => A.moveStep(d, today(), slot, i.id, by)) }, t)
-  return card(h('div', { class: 'head' }, h('h2', {}, `${C.SLOT[slot]}的順序`)), note('移好就會自動存，之後每天都照這個順序。'),
-    items.map((i, n) => h('div', { class: 'move' }, h('span', { class: 'num' }, String(n + 1)), h('span', { class: 'grow' }, i.name, C.pinned(i) && h('span', { class: 'note' }, C.pinned(i) === 'first' ? '洗臉固定在第一步' : '防曬固定在最後一步')), !C.pinned(i) && [mover(i, '上移', -1, i === mid[0]), mover(i, '下移', 1, i === mid.at(-1))])),
+  return card(h('div', { class: 'head' }, h('h2', {}, `${C.SLOT[slot]}的順序`)), note('移好就會自動存，之後每天都照這個順序。'), mid.length < 2 && note('現在只有一項能移。\n多加一項保養品後，就能排先後。'),
+    items.map((i, n) => h('div', { class: 'move' }, h('span', { class: 'num' }, String(n + 1)), h('span', { class: 'grow' }, i.name, i.later && h('span', { class: 'note' }, '輪到的那天才用'), C.pinned(i) && h('span', { class: 'note' }, C.pinned(i) === 'first' ? '洗臉固定在第一步' : '防曬固定在最後一步')), !C.pinned(i) && [mover(i, '上移', -1, i === mid[0]), mover(i, '下移', 1, i === mid.at(-1))])),
     btn('完成', done), db.settings.order?.[slot]?.length > 0 && btn('恢復建議順序', () => change(d => A.resetOrder(d, slot)), 'quiet'))
 }
 function slotCard(slot) {
@@ -282,7 +282,7 @@ function slotCard(slot) {
     !all && extras(slot, items).map(p => h('div', { class: 'step' }, thumb(p), h('div', { class: 'grow' }, h('p', { class: 'text bold' }, p.name), h('p', { class: 'note' + (snap.isStrong(p) ? ' warm' : '') }, snap.isStrong(p) ? '今天另外用的，含酸類或刺激性成分' : '今天另外用的'), tooLong(p)), h('button', { class: 'tick on', 'aria-pressed': 'true', 'aria-label': `取消打卡，${p.name}`, onclick: () => change(d => A.toggleExtra(d, today(), slot, p.id)) }, h('i', {}, icon('check'))))),
     left > 1 && btn('全部完成', () => { change(d => A.completeAll(d, today(), slot)); cheer(slot) }),
     !all && routine.mode !== 'stop' && btn('加入保養品', () => pickProduct(slot), 'quiet'),
-    items.filter(i => !C.pinned(i)).length > 1 && link('調整順序', () => { view.open.add(`o-${slot}`); render() }))
+    routine.mode !== 'stop' && btn('調整順序', () => { view.open.add(`o-${slot}`); render() }, 'quiet'))
 }
 /** 今天這一段另外用、不在步驟裡的產品。 */
 const extras = (slot, items) => snap.usages.filter(u => u.day === snap.day && u.slot === slot && !items.some(i => i.productID === u.productID)).map(u => snap.product(u.productID)).filter(Boolean)
@@ -897,8 +897,9 @@ function reactionSheet(p) {
 }
 
 // ---------- 設定 ----------
+let build = ''
 function mePage() {
-  return ['設定', `從 ${C.display(snap.profile.startDay)} 開始`, card(rowLink('體重目標', () => bodySheet()), rowLink('個人資料', () => go('profile')), rowLink('自動估熱量', () => go('ai'), null, aiOn() ? '使用中' : '還沒接上')), card(rowLink('女神新知', () => go('tips')), rowLink('歷史策略', () => go('versions'), null, '保養計畫的每次調整，可以撤回')), card(rowLink('備份和匯出', () => go('backup'), null, db.settings.lastBackup ? `上次備份 ${C.short(db.settings.lastBackup)}` : '還沒有備份過'), rowLink('隱私', () => go('privacy'))), note('這裡幫你記錄和整理，不能診斷，也不能代替醫師。')]
+  return ['設定', `從 ${C.display(snap.profile.startDay)} 開始`, card(rowLink('體重目標', () => bodySheet()), rowLink('個人資料', () => go('profile')), rowLink('自動估熱量', () => go('ai'), null, aiOn() ? '使用中' : '還沒接上')), card(rowLink('女神新知', () => go('tips')), rowLink('歷史策略', () => go('versions'), null, '保養計畫的每次調整，可以撤回')), card(rowLink('備份和匯出', () => go('backup'), null, db.settings.lastBackup ? `上次備份 ${C.short(db.settings.lastBackup)}` : '還沒有備份過'), rowLink('隱私', () => go('privacy'))), note('這裡幫你記錄和整理，不能診斷，也不能代替醫師。' + (build ? `\n目前版本 ${build}` : ''))]
 }
 function profilePage() {
   form ??= { ...structuredClone(snap.profile), traitText: snap.profile.traits.join('\n') }
@@ -996,4 +997,13 @@ try { sources = (await (await fetch('knowledge.json')).json()).sources } catch {
 try { tips = (await (await fetch('tips.json')).json()).tips } catch { tips = [] }
 try { db = await S.loadState(); wake() } catch { db ??= S.emptyDB(); broken() }
 navigator.storage?.persist?.().catch(() => {})
-if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').catch(() => {})
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker
+  let had = !!sw.controller, fresh = false
+  // 有新版就自己換上。正在填表或拍照時先等，不打斷。
+  const swap = async () => { if (!fresh || document.querySelector('dialog[open], .cam')) return; fresh = false; await queue; location.reload() }
+  sw.addEventListener('controllerchange', () => { if (had) { fresh = true; swap() } had = true })
+  setInterval(swap, 2000)
+  sw.register('sw.js').then(r => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}) }) }).catch(() => {})
+  caches.keys().then(k => { build = k.filter(x => x.startsWith('skin-')).at(-1)?.slice(5) ?? '' }).catch(() => {})
+}

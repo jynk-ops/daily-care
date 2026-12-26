@@ -637,6 +637,16 @@ function arrange(items, saved) {
 }
 const FOCUS_RANK = { azelaic: 3, acid: 3, mask: 2, device: 4.2 }
 
+const LATER = { mask: '面膜', acid: '酸類', azelaic: '杜鵑花酸', device: '美容儀器', spot: '痘痘藥膏' }
+/** 這一段所有能排的步驟，今天沒輪到的也列出來，才能一次排好順序。 */
+export function orderList(s, slot) {
+  const today = buildRoutine(s)[slot], has = id => today.some(i => i.id === id), own = s.products.filter(p => !p.isPlaceholder && !['finished', 'expired', 'adverse'].includes(p.status) && p.pauseReason !== '沒在用')
+  const rest = s.plan[slot].filter(st => !has(st.id) && !BASIC.includes(stepOf(st.category)) && s.product(st.productIDs[0])).map(st => ({ id: st.id, category: st.category, name: s.product(st.productIDs[0]).name, later: true }))
+  const kinds = slot === 'morning' ? [] : [['mask', p => p.category === 'mask' && !s.isStrong(p)], ['acid', p => s.isExfoliating(p)], ['azelaic', p => s.isAzelaic(p)], ['device', p => p.category === 'device'], ['spot', p => p.forSpots && !s.isStrong(p)]]
+  for (const [id, test] of kinds) if (!has(id) && own.some(test)) rest.push({ id, category: 'other', at: FOCUS_RANK[id] ?? 4.5, name: LATER[id], later: true })
+  const at = i => i.at ?? rank(i.category)
+  return arrange([...today, ...rest].sort((a, b) => at(a) - at(b)), s.order?.[slot])
+}
 /** 指定今晚用這一項，排不排得進去。排不進去就回傳原因。 */
 export function tonight(s, id) {
   const r = buildRoutine(new Snapshot({ ...s, want: id }))

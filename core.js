@@ -695,7 +695,7 @@ function resolveSteps(steps, slot, s, o, skipped) {
     else if (['cleanser', 'sunscreen'].includes(step.category)) {
       // 清潔和防曬是必要步驟，還沒確認產品時給類別提醒，不指定產品。
       const holder = step.productIDs.map(id => s.product(id)).find(p => p?.isPlaceholder)
-      item(holder?.id ?? null, step.category === 'sunscreen' ? '廣效防曬' : slot === 'morning' ? '清水或溫和無酸潔膚產品' : '溫和無酸潔膚產品', false)
+      item(holder?.id ?? null, step.category === 'sunscreen' ? '廣效防曬' : '清水或溫和無酸潔膚產品', false, step.category === 'cleanser' && slot === 'evening' ? '還沒有無酸潔面乳的話，用微溫的水多沖幾次。\n擦過防曬的地方要洗乾淨。' : undefined)
     } else skip(why || '沒有可用的產品')
   }
   return out.sort((a, b) => rank(a.category) - rank(b.category))

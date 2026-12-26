@@ -606,11 +606,10 @@ function pickFocus(s, safety, k, level) {
   // 使用者指定今晚要用的優先，但每一項自己的限制照樣檢查。
   const want = [...acids, ...azelaic, ...masks, ...devices].find(p => p.id === s.want && ready(s, p))
   if (want) {
-    const mine = '這是你指定今晚要用的。'
-    if (azelaic.includes(want) && !azelaicBlock(want, s) && !spotWhy) return give('azelaic', want, mine)
-    if (acids.includes(want) && !acidWhy) return give('acid', want, mine)
-    if (masks.includes(want) && !maskWhy) return give('mask', want, mine)
-    if (devices.includes(want) && !deviceWhy) return give('device', want, mine)
+    const kind = acids.includes(want) ? 'acid' : azelaic.includes(want) ? 'azelaic' : want.category
+    const no = { acid: acidWhy, azelaic: azelaicBlock(want, s) ?? spotWhy, mask: maskWhy, device: deviceWhy }[kind]
+    if (!no) return give(kind, want, '這是你指定今晚要用的。')
+    why.set(want.id, no)
   }
   if (!acidWhy) { const p = best(s, usable(acids), acidScore(s, k)); if (p) return give('acid', p, k.comedones ? '膚況平穩，而且有粉刺或顆粒感。' : '膚況平穩，而且有痘印。') }
   note(acids, acidWhy)

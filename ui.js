@@ -24,7 +24,8 @@ export const svg = (box, paths, cls, fill = 'none') => s('svg', { viewBox: `0 0 
 const ICON = {
   today: ['M12 4V2M5 7 3.6 5.6M19 7l1.4-1.4M3 14H1.5M22.5 14H21M7 14a5 5 0 0 1 10 0M2 18H22M7 22H17'],
   skin: ['M3 3V21H21', 'M7 15l4-5 3 3 5-7'],
-  chat: ['M4 4H20V16H12L7 20V16H4Z', 'M8 8.5H16M8 12H13'],
+  list: ['M9 6H20M9 12H20M9 18H20M4.500 6V6.100M4.500 12V12.100M4.500 18V18.100'], gear: ['M4 7H12M17 7H20M4 17H7M12 17H20', 'M14.500 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5Z', 'M9.500 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5Z'],
+  weight: ['M4 5H20V20H4Z', 'M8 11a5.500 5.500 0 0 1 8 0L12.500 14.500'], food: ['M7 3V21M4 3V8a3 3 0 0 0 6 0V3M17 21V3c-2.500 1.500-3.500 5-3.500 10H17'], clock: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 7V12L15.500 14'],
   drop: ['M12 3C8 8 6 11 6 14.5a6 6 0 0 0 12 0C18 11 16 8 12 3Z'],
   me: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z', 'M4 21c0-4.5 3.5-7 8-7s8 2.500 8 7'],
   back: ['M15 4 7 12l8 8'], next: ['M9 5l7 7-7 7'], check: ['M5 12.500l4.500 4.500L19 7.500'], sun: ['M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z', 'M12 2V4M12 20V22M2 12H4M20 12H22M5 5 6.400 6.400M17.600 17.600 19 19M5 19 6.400 17.600M17.600 6.400 19 5'],
@@ -33,7 +34,7 @@ const ICON = {
   tube: ['M8 3H16M10 3V9L4.800 18.500A1.700 1.700 0 0 0 6.300 21H17.700A1.700 1.700 0 0 0 19.200 18.500L14 9V3M7.500 15H16.500'], ring: ['M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z', 'M12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5Z'], mask: ['M5 5C8 3.500 16 3.500 19 5V12C19 17 16 20.500 12 20.500S5 17 5 12Z', 'M8.500 10H9.500M14.500 10H15.500M9.500 15.500H14.500'], box: ['M4 8 12 4 20 8V16L12 20 4 16Z', 'M4 8 12 12 20 8M12 12V20'], share: ['M12 15V3M8 6.500 12 3 16 6.500', 'M7 10H5V21H19V10H17'],
 }
 export const icon = (name, cls = 'icon') => svg('24 24', ICON[name], cls)
-export const catIcon = c => ({ sunscreen: 'sun', acid: 'tube', exfoliant: 'ring', mask: 'mask', medicine: 'tube', other: 'box' })[c] ?? 'drop'
+export const catIcon = c => ({ sunscreen: 'sun', acid: 'tube', exfoliant: 'ring', mask: 'mask', medicine: 'tube', device: 'gear', other: 'box' })[c] ?? 'drop'
 
 export const card = (...k) => h('section', { class: 'card' }, ...k)
 export const tint = (cls, ...k) => h('section', { class: `card ${cls}` }, ...k)

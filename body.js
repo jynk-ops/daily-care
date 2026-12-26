@@ -88,21 +88,3 @@ export const SEVERE = { chest: '胸痛', breath: '呼吸困難', faint: '昏倒�
 export const MILD = { dizzy: '頭暈', shaky: '發抖或冒冷汗', heart: '心跳很快', weak: '很虛弱', vomit: '一直吐或拉肚子' }
 export const SEVERE_TEXT = '請立刻撥打 119，不要自己開車，也不要等吃了東西再看。\n意識不清時，不要餵食或餵水。'
 export const MILD_TEXT = '先停止斷食，坐下來休息，喝水並吃點東西。\n沒有緩解或常常發生，請去看醫師。\n喝了就吐、尿很少或站起來一直暈，今天就要就醫。'
-export function careText(q) {
-  if (!/(斷食|168|沒吃|餓|減肥|減重|瘦身)/.test(q)) return null
-  const t = q.replace(/(沒有|沒|不會|不)(頭暈|心悸|暈|昏倒|抽搐|胸痛|發抖|吐)/g, '')
-  if (/(昏倒|昏厥|暈倒|意識不清|抽搐|胸痛|胸悶)/.test(t) || (/心悸/.test(t) && /暈/.test(t))) return SEVERE_TEXT
-  return /(頭暈|很暈|暈眩|心悸|發抖|冒冷汗|手抖|無力|一直吐)/.test(t) ? MILD_TEXT : null
-}
-/** AI 的回答不能叫人餓肚子。回傳原因，null 代表通過。 */
-export function bodyViolation(text) {
-  for (const line of text.split(/[。\n！!？?；;]/)) {
-    if (/(不要|不可|不能|不建議|別|避免|勿|不應|不宜|危險|不適合|低於|少於)/.test(line)) continue
-    const h = line.match(/(斷食|禁食|不吃).{0,8}?(\d+)\s?(個)?小時/), k = line.match(/(\d[\d,]{2,4})\s?(到|至|~|-)?\s?[\d,]*\s?(大卡|卡路里|kcal|卡)/i)
-    if (h && Number(h[2]) > LIMIT.fastHours) return '叫你斷食太久'
-    if (/(斷食|禁食|不吃).{0,6}([1-9一二兩三四五六七]\s?(整)?天|整天)/.test(line)) return '叫你斷食太久'
-    if (k && /(每天|一天|每日|全天|一整天).{0,14}(吃|攝取|控制|熱量|總)/.test(line) && !/(少|減|缺口|消耗)/.test(line) && Number(k[1].replace(',', '')) < LIMIT.female) return '建議的熱量太低'
-    if (/(催吐|瀉藥|減肥藥|利尿劑)/.test(line)) return '提到不安全的減重方法'
-  }
-  return null
-}

@@ -34,11 +34,11 @@ export const percent = x => `${Math.round(x * 100)}%`
 
 // ---------- 名稱 ----------
 export const SLOT = { morning: '早晨保養', evening: '晚間保養' }
-export const CATEGORY = { cleanser: '溫和清潔', acidCleanser: '含酸清潔', toner: '化妝水', serum: '精華', moisturizer: '乳液', sunscreen: '防曬', acid: '酸類', exfoliant: '去角質', mask: '面膜', medicine: '藥膏', other: '其他' }
+export const CATEGORY = { cleanser: '溫和清潔', acidCleanser: '含酸清潔', toner: '化妝水', serum: '精華', moisturizer: '乳液', sunscreen: '防曬', acid: '酸類', exfoliant: '去角質', mask: '面膜', medicine: '藥膏', device: '美容儀器', other: '其他' }
 /** 需要時才用，不排進每天步驟的種類。 */
-export const isOccasional = p => ['mask', 'medicine'].includes(p.category)
+export const isOccasional = p => ['mask', 'medicine', 'device'].includes(p.category)
 /** 擦的先後順序，由清爽到滋潤，防曬最後。 */
-const ORDER = { cleanser: 0, acidCleanser: 0, exfoliant: 1, toner: 1, serum: 2, acid: 3, other: 3, mask: 3, moisturizer: 4, sunscreen: 5 }
+const ORDER = { cleanser: 0, acidCleanser: 0, exfoliant: 1, toner: 1, serum: 2, acid: 3, other: 3, mask: 3, moisturizer: 4, device: 4.2, medicine: 4.5, sunscreen: 5 }
 const rank = c => ORDER[c] ?? 3
 export const STATUS = { active: '正常使用', patchTest: '局部測試', paused: '暫停使用', needsIngredients: '待確認成分', adverse: '有不良反應', finished: '已用完', expired: '已過期' }
 export const SOURCE = { label: '包裝標示', official: '品牌官方', ocr: '拍照辨識，待校正', user: '手動輸入', web: '成分網站，待校正' }
@@ -56,11 +56,13 @@ export const DIET = { sugary_drink: '含糖飲料', sweets: '甜食', high_gi: '
 export const VERDICT = { improved: '有改善', unchanged: '沒有明顯變化', worse: '變差', insufficient: '資料不足' }
 export const CONFIDENCE = { low: '低', medium: '中', high: '高' }
 export const KIND = { daily: '每日分析', weekly: '每週分析', monthly: '每月分析' }
-export const MODE = { repair: '修護模式', stable: '穩定保養', acidNight: '酸類保養夜', stop: '先停用保養品' }
+export const MODE = { repair: '先修護', soothe: '補水舒緩', stable: '穩定保養', treat: '調理痘痘', acidNight: '代謝角質', stop: '先停用保養品' }
 export const EVIDENCE = { guideline: '臨床指引', review: '系統性回顧', trial: '臨床試驗', observational: '觀察性研究', regulator: '主管機關', brand: '品牌官方' }
-export const ACTION = { pause_product: '暫停產品', remove_step: '減少步驟', pause_acid: '暫停酸類', reduce_acid: '降低酸類頻率', start_acid: '恢復酸類', increase_acid: '提高酸類頻率', resume_product: '恢復產品', add_product: '加入產品', observe_only: '只觀察' }
+export const ACTION = { pause_product: '暫停產品', remove_step: '減少步驟', pause_acid: '暫停酸類', reduce_acid: '降低酸類頻率', start_acid: '加入酸類輪替', increase_acid: '提高酸類頻率', resume_product: '恢復產品', add_product: '加入產品', observe_only: '只觀察' }
 export const isConservative = a => ['pause_product', 'remove_step', 'pause_acid', 'reduce_acid', 'observe_only'].includes(a)
 const BASIC = ['moisturizer', 'sunscreen', 'cleanser']
+/** 含酸潔面會沖掉，和溫和清潔排在同一步。 */
+const stepOf = c => (c === 'acidCleanser' ? 'cleanser' : c)
 
 // ---------- 成分 ----------
 export const TAG = { aha: '果酸類 AHA', bha: '水楊酸 BHA', pha: '葡萄糖酸類 PHA', retinoid: 'A 醇或 A 酸類', benzoylPeroxide: '過氧化苯', niacinamide: '菸鹼醯胺', ceramide: '神經醯胺', humectant: '保濕劑', soothing: '舒緩成分', brightening: '亮白成分', fragrance: '香料', alcohol: '酒精', essentialOil: '精油或茶樹', exosomeClaim: '外泌體宣稱', hydroquinone: '對苯二酚', azelaic: '杜鵑花酸' }
@@ -147,7 +149,8 @@ export class Snapshot {
     return new Snapshot({
       day, profile: db.profile, plan, products: by(db.products, 'id'), ingredients: db.ingredients,
       logs: win(db.logs), usages: win(db.usages), completions: win(db.completions),
-      reactions: by(db.reactions.filter(x => x.day <= day)), diets: win(db.diets), sleeps: win(db.sleeps),
+      // 回頭看以前的日子時，之後才登記的恢復還不算。
+      reactions: by(db.reactions.filter(x => x.day <= day).map(x => (x.resolvedOn != null && x.resolvedOn > day ? { ...x, resolvedOn: null } : x))), diets: win(db.diets), sleeps: win(db.sleeps),
       lifestyles: win(db.lifestyles), versions: by(db.versions, 'effectiveDay'), photoAnalyses: win(db.photoAnalyses),
     })
   }
@@ -160,33 +163,42 @@ export class Snapshot {
   tags(id) { return tagsOf(this.ingredients.filter(i => i.productID === id).map(i => i.name)) }
   hasTag(p, list) { const t = this.tags(p.id); return list.some(x => t.has(x)) }
   /** noLabel 是拿不到成分表的產品，例如美容師調配的，由使用者說明有沒有酸類。 */
-  isExfoliating(p) { return p.noLabel?.acid === 'yes' || ['acid', 'exfoliant', 'acidCleanser'].includes(p.category) || this.hasTag(p, ['aha', 'bha', 'pha']) }
+  isExfoliating(p) { return !this.isWash(p) && (p.noLabel?.acid === 'yes' || ['acid', 'exfoliant'].includes(p.category) || this.hasTag(p, ['aha', 'bha', 'pha'])) }
+  /** 含酸但會沖掉的潔面。能每天用，只是不和擦的酸排在同一晚。 */
+  isWash(p) { return p.category === 'acidCleanser' || (p.category === 'cleanser' && (p.noLabel?.acid === 'yes' || this.hasTag(p, ['aha', 'bha', 'pha']))) }
+  /** App 會自己排時間的杜鵑花酸藥膏。 */
+  isAzelaic(p) { return p.category === 'medicine' && this.hasTag(p, ['azelaic']) }
   isStrong(p) { return this.isExfoliating(p) || this.hasTag(p, ['retinoid', 'benzoylPeroxide', 'azelaic']) }
+  /** 這項產品當時算哪一種。跟著用量一起存，產品用完或刪掉後還查得到。 */
+  kindOf(p) { return this.isWash(p) ? 'wash' : this.isExfoliating(p) ? 'acid' : this.isAzelaic(p) ? 'azelaic' : this.isStrong(p) ? 'strong' : ['mask', 'device', 'medicine'].includes(p.category) ? p.category : 'daily' }
+  /** 用量是不是某一種。產品後來改過成分時，以比較刺激的為準。 */
+  was(u, kind) { const p = this.product(u.productID); return u.kind === kind || (!!p && this.kindOf(p) === kind) }
   /** 產品已經刪除又沒有記下性質時，當成用過酸，寧可多等幾天。 */
-  wasExfoliating(u) { const p = this.product(u.productID); return u.exfoliating === true || (p ? this.isExfoliating(p) : u.exfoliating ?? true) }
-  wasStrong(u) { const p = this.product(u.productID); return u.strong === true || (p ? this.isStrong(p) : u.strong ?? true) }
+  wasExfoliating(u) { const p = this.product(u.productID); if (this.was(u, 'acid')) return true; return this.was(u, 'wash') || u.kind ? false : u.exfoliating === true || (p ? false : u.exfoliating ?? true) }
+  wasStrong(u) { const p = this.product(u.productID); if (['acid', 'azelaic', 'strong'].some(k => this.was(u, k))) return true; return this.was(u, 'wash') || u.kind ? false : u.strong === true || (p ? false : u.strong ?? true) }
   usage(day, slot, productID, area = '全臉') {
     const u = { id: `${day}-${slot}-${productID}`, day, slot, productID, area }, p = this.product(productID)
-    if (p) { u.exfoliating = this.isExfoliating(p); u.strong = this.isStrong(p) }
+    if (p) { u.kind = this.kindOf(p); u.exfoliating = this.isExfoliating(p); u.strong = this.isStrong(p) }
     return u
   }
   hasUsable(category, steps) {
     return steps.some(st => st.category === category && st.productIDs.some(id => { const p = this.product(id); return !!p && !p.isPlaceholder && usabilityIssues(p, this).length === 0 }))
   }
   get steps() { return [...this.plan.morning, ...this.plan.evening] }
-  /** 修護期到哪一天。 */
-  get acidEarliest() { return this.profile.acidEarliest ?? addDays(this.profile.startDay, 14) }
+  /** 剛開始的幾天先觀察，之後看膚況決定，不綁日期。 */
+  get acidEarliest() { return addDays(this.profile.startDay, RULE.procedureRestDays) }
 }
 
 // ---------- 安全規則 ----------
 // 這些門檻寫死在程式裡，畫面、設定和貼上的 AI 文字都改不到。
-export const RULE = Object.freeze({ hardMinAcidInterval: 3, startAcidInterval: 7, procedureRestDays: 7, patchTestDays: 7, alarmRepairDays: 7, alarmAcidRestDays: 14, twiceWeeklyInterval: 3 })
+export const RULE = Object.freeze({ hardMinAcidInterval: 7, startAcidInterval: 7, procedureRestDays: 7, patchTestDays: 7, alarmRepairDays: 7, alarmAcidRestDays: 14, calmLogs: 3, calmWindow: 5, azelaicStartDays: 14, maskGap: 2, maskIdleGap: 4, deviceGap: 2, extrasPerWeek: 3, spotDays: 14 })
 export const CARE = Object.freeze({ none: 0, doctor: 1, urgent: 2, emergency: 3 })
 const IRRITATION = ['sting', 'itch', 'dryness', 'redness']
 
 const hasSeriousAlarm = l => l.alarms.some(a => EMERGENCY.includes(a) || URGENT.includes(a))
 
-function signs(l, s, item) {
+/** hard 只看該停用的程度。沒有 hard 時，也算比前幾天明顯變乾、變紅。 */
+function signs(l, s, item, hard) {
   const when = l.day === s.day ? '今天' : `${short(l.day)} `
   if (item === 'wound') return l.wound === true ? [`${when}回報有傷口`] : []
   if (item === 'peeling') return l.peeling === true ? [`${when}回報脫皮`] : []
@@ -195,17 +207,21 @@ function signs(l, s, item) {
   if (item === 'sting') return v >= 2 ? [`${when}刺痛 ${v} 級`] : []
   if (item === 'itch') return v >= 3 ? [`${when}搔癢 ${v} 級`] : []
   if (v >= 4) return [`${when}${METRIC[item]} ${v} 級`]
+  if (hard) return []
   const from = addDays(l.day, -7), past = vals(s.logs.filter(x => x.day < l.day && x.day >= from), x => x[item])
   return past.length >= 2 && v >= 2 && v - sum(past) / past.length >= 1.5 ? [`${when}${METRIC[item]} ${v} 級，比前 7 天明顯加重`] : []
 }
 const allSigns = (l, s) => ['wound', 'peeling', ...IRRITATION].flatMap(i => signs(l, s, i))
+
+/** 還不到停用，但比前幾天明顯變乾或變紅。 */
+const worsened = s => ['dryness', 'redness', 'itch'].flatMap(i => { const l = last(s.last(3), x => x[i] != null); return l ? signs(l, s, i) : [] })
 
 /** 每個項目各自找三天內最近一次有填的值，只填一項不會蓋掉昨天的傷口。 */
 function irritationOf(s) {
   const recent = s.last(3), out = []
   for (const i of ['wound', 'peeling', ...IRRITATION]) {
     const l = last(recent, x => x[i] != null)
-    if (l) out.push(...signs(l, s, i))
+    if (l) out.push(...signs(l, s, i, true))
   }
   const p = last(s.last(RULE.procedureRestDays), l => l.procedure === true)
   if (p) out.push(`${short(p.day)} 做過美容或療程，還在 ${RULE.procedureRestDays} 天恢復期`)
@@ -218,8 +234,8 @@ function irritationOf(s) {
 const PREGNANCY = '懷孕、備孕或哺乳時，用酸前要先問醫師'
 const PREGNANCY_MISSING = '還沒填有沒有懷孕、備孕或哺乳，請到「個人資料」填寫'
 const PRESCRIPTION = '正在用醫師處方，要先問醫師能不能同時用酸'
-/** 這三句提到個人的健康狀況，複製給 AI 前會換掉。 */
-export const withoutPrivateNotes = t => [PREGNANCY, PREGNANCY_MISSING, PRESCRIPTION].reduce((x, y) => x.replaceAll(y, '個人狀況要先確認'), t)
+/** 酸類至少隔幾天。舊計畫沒寫或寫太短，都用 7 天。 */
+const acidGap = a => Math.max(Number(a?.minIntervalDays) || 0, RULE.hardMinAcidInterval)
 function personalBlockers(u) {
   const b = []
   if (u.pregnancyRelated === true) b.push(PREGNANCY)
@@ -248,14 +264,28 @@ export function missingForAcid(l) {
   return [['dryness', '乾燥'], ['redness', '泛紅'], ['itch', '搔癢'], ['sting', '刺痛'], ['wound', '傷口'], ['peeling', '脫皮'], ['procedure', '有沒有做過療程']].filter(([k]) => l[k] == null).map(x => x[1])
 }
 
+/** 最近幾天裡，每一項都有填而且平穩的有幾天。有一天不穩就從那天之後重算。 */
+export function calmLogs(s) {
+  let n = 0
+  for (const l of [...s.last(RULE.calmWindow)].reverse()) {
+    if ((l.dryness ?? 0) > 2 || (l.redness ?? 0) > 2 || (l.itch ?? 0) > 1 || (l.sting ?? 0) > 0 || l.wound === true || l.peeling === true || l.procedure === true) break
+    if (missingForAcid(l).length) continue
+    n++
+  }
+  return n
+}
+
+/** 前三天還有刺激反應的那一天。 */
+function nearSigns(s) { const l = last(s.last(4), x => x.day !== s.day && allSigns(x, s).length > 0); return l ? `${short(l.day)} 還有刺激反應，恢復不到 3 天` : null }
+
 function acidBlockersOf(s, irritation, care) {
   const acid = s.plan.acid
   if (!acid) return ['目前的計畫沒有安排酸類']
   const b = []
   if (care >= CARE.doctor) b.push('目前的狀況要先給醫師看')
-  if (s.day < acid.earliest) b.push(`${short(acid.earliest)} 前是修護期`)
-  if (!acid.userConfirmed) b.push('你還沒有同意恢復酸類')
-  b.push(...irritation)
+  if (s.day < s.acidEarliest) b.push(`${short(s.acidEarliest)} 前先觀察`)
+  if (!acid.userConfirmed) b.push('還沒把酸類加入輪替')
+  b.push(...irritation, ...worsened(s).filter(x => !irritation.includes(x)))
   const t = s.today
   if (t) {
     const miss = missingForAcid(t)
@@ -266,19 +296,21 @@ function acidBlockersOf(s, irritation, care) {
     if (t.sting === 1) b.push('今天有輕微刺痛')
   } else b.push('今天還沒回報膚況')
   // 前三天的每一筆都要看，不能因為今天填平穩就當成恢復。
-  const near = last(s.last(4), l => l.day !== s.day && allSigns(l, s).length > 0)
-  if (near) b.push(`${short(near.day)} 還有刺激反應，恢復不到 3 天`)
+  const near = nearSigns(s)
+  if (near) b.push(near)
   const alarm = last(s.last(RULE.alarmAcidRestDays), hasSeriousAlarm)
   if (alarm) b.push(`${short(alarm.day)} 有需要就醫的狀況，${RULE.alarmAcidRestDays} 天內不用酸`)
-  if (s.last(14).length < 5) b.push('最近 14 天的膚況紀錄不到 5 天，無法確認穩定')
-  const p = s.product(acid.productID)
-  if (p) b.push(...usabilityIssues(p, s).map(x => `${p.name}：${x}`))
-  else b.push('找不到計畫裡的酸類產品')
-  const interval = Math.max(acid.minIntervalDays, RULE.hardMinAcidInterval)
+  if (t && calmLogs(s) < RULE.calmLogs) b.push(`最近 ${RULE.calmWindow} 天要有 ${RULE.calmLogs} 天填齊而且膚況平穩`)
+  const mine = s.products.filter(x => s.isExfoliating(x)), why = mine.map(x => [x, usabilityIssues(x, s)])
+  if (!why.some(([, x]) => !x.length)) b.push(why.length ? `${why[0][0].name}：${why[0][1][0]}` : '沒有可以用的酸類')
+  const interval = acidGap(acid)
   const used = last(s.usages, u => u.day < s.day && s.wasExfoliating(u))
   if (used && daysSince(s.day, used.day) < interval) b.push(`${short(used.day)} 才用過酸類或去角質，至少間隔 ${interval} 天`)
   // 今晚這一次打卡本身不算疊加。
-  const other = s.usages.find(u => u.day === s.day && !(u.productID === acid.productID && u.slot === 'evening') && s.wasStrong(u))
+  const mineTonight = s.completions.find(c => c.day === s.day && c.slot === 'evening' && c.stepID === 'acid')?.productID
+  const other = s.usages.find(u => u.day === s.day && !(mineTonight && u.productID === mineTonight && u.slot === 'evening') && s.wasStrong(u))
+  const wash = s.usages.find(u => u.day === s.day && s.was(u, 'wash'))
+  if (wash) b.push(`今天洗臉已經用了${s.product(wash.productID)?.name ?? '含酸潔面'}，不疊加`)
   if (other) b.push(`今天已經用過${s.product(other.productID)?.name ?? '其他酸類或刺激性產品'}，不疊加`)
   if (!s.hasUsable('moisturizer', s.plan.evening)) b.push('晚上沒有可用的乳液，用酸後要能保濕')
   if (!s.products.some(x => x.category === 'sunscreen' && !x.isPlaceholder && usabilityIssues(x, s).length === 0)) b.push('還沒有確認可用的防曬，用酸後要確實防曬')
@@ -386,36 +418,25 @@ export function blockReason(c, s) {
       return inPlan(s, p) ? null : `${p.name}本來就不在步驟裡`
     case 'reduce_acid':
       if (!acid) return '目前沒有安排酸類'
-      return (c.intervalDays ?? 0) > acid.minIntervalDays ? null : '新的間隔沒有比較長，不算降低'
+      return (c.intervalDays ?? 0) > acidGap(acid) ? null : '新的間隔沒有比較長，不算降低'
     case 'start_acid': case 'increase_acid': {
-      if (report.care >= CARE.doctor) return '要先給醫師看'
-      if (report.irritation.length) return `皮膚還在刺激狀態：${report.irritation[0]}`
-      if (s.day < s.acidEarliest) return `${short(s.acidEarliest)} 前是修護期`
-      const why = unstable(s) ?? personalBlockers(s.profile)[0]
-      if (why) return why
-      const unsure = unsureInUse(s)
-      if (unsure) return `不確定${unsure.name}有沒有酸類，要先問清楚`
-      const al = last(s.last(RULE.alarmAcidRestDays), hasSeriousAlarm)
-      if (al) return `${short(al.day)} 有需要就醫的狀況，${RULE.alarmAcidRestDays} 天內不用酸`
+      const personal = personalBlockers(s.profile)[0]
+      if (personal) return personal
       p = s.product(c.productID ?? acid?.productID)
       if (!p) return '找不到酸類產品'
-      if (p.category !== 'acid' || !s.isExfoliating(p)) return `${p.name}不是晚上薄擦的酸類產品`
+      if (!s.isExfoliating(p)) return `${p.name}不是擦的酸類產品`
       if (!p.ingredientsConfirmed) return `${p.name}的成分還沒確認`
       if (['adverse', 'expired', 'finished', 'needsIngredients'].includes(p.status)) return `${p.name}目前是${STATUS[p.status]}`
       if (p.expiresOn && p.expiresOn < s.day) return `${p.name}已過期`
       if (s.reactions.some(r => r.productID === p.id && (r.severity >= 3 || r.resolvedOn == null))) return `${p.name}有不良反應紀錄`
       if (!p.toleranceConfirmed) return `${p.name}要先完成局部測試，或確認以前用過沒有不適`
       if (p.status === 'patchTest' && !(p.patchTestStart && daysSince(s.day, p.patchTestStart) >= RULE.patchTestDays)) return `${p.name}的局部測試還沒滿 ${RULE.patchTestDays} 天`
+      if (c.action === 'increase_acid') return '酸類固定一週最多擦一次，不再增加'
       const interval = c.intervalDays ?? RULE.startAcidInterval
-      if (c.action === 'start_acid') {
-        if (acid?.userConfirmed === true && acid.productID === p.id && p.status === 'active') return `${p.name}已經恢復使用`
+      {
+        if (acid?.userConfirmed === true && p.status === 'active') return `${p.name}已經在輪替裡`
         return interval < RULE.startAcidInterval ? `剛恢復時至少間隔 ${RULE.startAcidInterval} 天` : null
       }
-      if (!acid?.userConfirmed) return '要先恢復酸類，才能提高頻率'
-      if (interval !== RULE.twiceWeeklyInterval) return `提高頻率只能改成一週兩次，至少隔 ${RULE.twiceWeeklyInterval} 天`
-      if (interval >= acid.minIntervalDays) return '新的間隔沒有比較短，不算提高'
-      const from = addDays(s.day, -42)
-      return s.usages.filter(u => u.productID === p.id && u.day >= from).length < 4 ? '目前頻率要先順利用過 4 次' : null
     }
     case 'add_product': case 'resume_product': {
       if (!p) return '沒有指定產品'
@@ -492,79 +513,185 @@ export function acidContradiction(text, s) {
   return false
 }
 
-const EMERGENCY_TEXT = '這可能是嚴重過敏反應。\n有呼吸困難，或嘴唇、眼皮、臉部突然腫起時，請立刻撥打 119 或前往急診。\n先停用所有保養品。'
-/** 問題裡提到的緊急狀況，先於其他回答。 */
-export function careMessageFor(q) {
-  let urgent = false
-  for (const raw of clauses(q)) {
-    const line = raw.replace(/(沒有|沒|不會|並未|不再|不)(?!辦法|法).{0,2}(呼吸困難|呼吸|喘|喉嚨|腫|發燒|擴散|流膿|化膿|劇痛)/g, '')
-    if (/呼吸.{0,4}(困難|不順|不過來|急促|不到|很喘)|(沒辦法|沒有辦法|沒法|無法|不能|難以).{0,2}呼吸|喘不(過|上)|吸不到|(很|好|一直|有點|開始|會)喘|喉嚨.{0,4}(緊|腫|卡)/.test(line)) return EMERGENCY_TEXT
-    const pimple = /(痘|粉刺|消腫|消了|退了)/.test(line)
-    if (!pimple && /(嘴唇|舌頭|眼皮|眼睛|眼周).{0,6}腫|臉.{0,6}(突然.{0,4}腫|整個.{0,3}腫|很腫|好腫|腫起|腫脹|腫了|腫大)/.test(line)) return EMERGENCY_TEXT
-    if (/(快速|很快|一直|迅速|開始).{0,4}擴散|發燒|流膿|化膿|傷口.{0,4}膿|劇痛|蜂窩性/.test(line.replaceAll('退燒', ''))) urgent = true
-  }
-  return urgent ? '紅腫快速擴散、發燒、流膿或劇痛，都可能是感染，請今天就醫。\n看診前先停用酸類和新產品，也不要擠壓。' : null
-}
-
 // ---------- 每日保養程序 ----------
-/** 平常是固定那一天。改成一週兩次後，中間再加一天，而且兩邊都至少隔 3 天。 */
-export function isAcidDay(s) {
-  const a = s.plan.acid
-  if (!a) return false
-  if (a.weekday === weekday(s.day)) return true
-  if (a.minIntervalDays >= RULE.startAcidInterval) return false
-  const u = last(s.usages, x => x.day < s.day && s.wasExfoliating(x))
-  if (!u) return false
-  const gap = Math.max(a.minIntervalDays, RULE.hardMinAcidInterval), next = (a.weekday - weekday(s.day) + 7) % 7, past = daysSince(s.day, u.day)
-  return next >= gap && past >= gap && past < 7
+/** 每一項用最近幾天最後一次填的值，沒填就是 null。 */
+export function skinNow(s) {
+  const near = s.last(3), wide = s.last(14), get = (k, a = near) => last(a, l => l[k] != null)?.[k] ?? null
+  const spots = Math.max(get('newAcne') ?? 0, get('inflamedAcne') ?? 0), types = last(wide, l => l.types.length)?.types ?? []
+  return { known: near.some(l => ['dryness', 'redness', 'itch', 'sting'].some(k => l[k] != null)), dryness: get('dryness'), redness: get('redness'), itch: get('itch'), sting: get('sting'), spots, texture: get('texture', wide), marks: get('marks', wide), comedones: (get('texture', wide) ?? 0) >= 2 || types.includes('closed') || types.includes('black') }
 }
+const lastUse = (s, test) => last(s.usages, u => u.day < s.day && test(u))
+const usesOf = (s, id) => s.usages.filter(u => u.productID === id && u.day < s.day)
+const ready = (s, p) => usabilityIssues(p, s).length === 0
+const sinceUse = (s, id) => { const u = usesOf(s, id).at(-1); return u ? daysSince(s.day, u.day) : 999 }
+/** 連續用到昨天為止幾天。 */
+function runOf(s, id) { const d = new Set(usesOf(s, id).map(u => u.day)); let n = 0; while (d.has(addDays(s.day, -1 - n))) n++; return n }
+
+/** 第一次擦杜鵑花酸是哪天。換了一條或用完了也算。 */
+const azelaicStart = s => s.usages.find(u => u.day < s.day && s.was(u, 'azelaic'))?.day
+/** 杜鵑花酸今晚能不能擦。先隔一天擦，滿兩週而且醫師說可以，才每晚擦。 */
+function azelaicBlock(p, s) {
+  if (p.asked !== true) return '要先問過醫師或藥師'
+  if (!ready(s, p)) return usabilityIssues(p, s)[0]
+  if (s.profile.pregnancyRelated == null) return '還沒填有沒有懷孕、備孕或哺乳'
+  if (!s.today) return '回報膚況後才會安排'
+  const miss = missingForAcid(s.today), near = nearSigns(s), start = azelaicStart(s), used = last(s.usages, u => u.day < s.day && s.was(u, 'azelaic'))
+  if (miss.length) return '今天還沒填' + join(miss)
+  if (near) return near
+  if (p.withWash !== true && s.usages.some(u => u.day === s.day && s.was(u, 'wash'))) return '今天已經用含酸潔面洗過臉，不疊加'
+  const every = p.nightly === true && start && daysSince(s.day, start) >= RULE.azelaicStartDays
+  if (used && !every && daysSince(s.day, used.day) < 2) return '隔一天擦一次，昨晚擦過了'
+  return null
+}
+/** H 軟膏這類痘痘藥膏，痘痘消掉前一共擦了幾天。中間空一天不會重算，新生和紅腫痘痘都填 0 才算消掉。 */
+function spotRun(s, id) {
+  const from = addDays(s.day, -RULE.spotDays), clear = last(s.logs, l => l.day < s.day && l.newAcne === 0 && l.inflamedAcne === 0)?.day ?? ''
+  return Math.max(runOf(s, id), new Set(usesOf(s, id).filter(u => u.day >= from && u.day > clear).map(u => u.day)).size)
+}
+const hits = (s, p, list) => list.reduce((n, [tag, w]) => n + (s.hasTag(p, [tag]) ? w : 0), 0)
+/** 分數最高的優先，同分就挑比較久沒用的。 */
+const best = (s, list, score) => [...list].sort((a, b) => score(b) - score(a) || sinceUse(s, b.id) - sinceUse(s, a.id) || (a.id < b.id ? -1 : 1))[0]
+/** 有粉刺挑水楊酸，有痘印挑亮白的酸。擦拭棉片會多一層摩擦，分數扣一點。 */
+const acidScore = (s, k) => p => (k.comedones ? hits(s, p, [['bha', 3], ['pha', 1]]) : 0) + ((k.marks ?? 0) >= 2 ? hits(s, p, [['brightening', 2], ['aha', 1]]) : 0) - (p.category === 'exfoliant' ? 2 : 0)
+const calmingFirst = k => (k.redness ?? 0) >= 2 || (k.itch ?? 0) >= 1 || k.spots > 0
+const waterScore = (s, k) => p => (calmingFirst(k) ? hits(s, p, [['soothing', 3], ['ceramide', 1], ['humectant', 1]]) : hits(s, p, [['ceramide', 3], ['humectant', 2], ['soothing', 1]])) - (p.partial ? 2 : 0)
+
+/** 今晚只挑一項重點：酸類、杜鵑花酸、面膜或儀器。回傳挑到的和其他沒挑的原因。 */
+function pickFocus(s, safety, k, level) {
+  const why = new Map(), own = s.products.filter(p => !p.isPlaceholder && !['finished', 'expired', 'adverse'].includes(p.status))
+  const acids = own.filter(p => s.isExfoliating(p)), azelaic = own.filter(p => s.isAzelaic(p)), masks = own.filter(p => p.category === 'mask' && !s.isStrong(p)), devices = own.filter(p => p.category === 'device')
+  const usable = l => l.filter(p => ready(s, p)), all = [...acids, ...azelaic, ...masks, ...devices]
+  for (const p of all) if (!ready(s, p)) why.set(p.id, usabilityIssues(p, s)[0])
+  const done = s.completions.find(c => c.day === s.day && c.slot === 'evening' && ['acid', 'azelaic', 'mask', 'device'].includes(c.stepID) && s.product(c.productID))
+  // 打卡和另外記的都算，早上用過也算。比較刺激的優先。
+  const now = s.usages.filter(u => u.day === s.day), used = ['acid', 'azelaic', 'strong', 'mask', 'device'].map(t => now.find(u => (t === 'strong' ? s.wasStrong(u) : s.was(u, t)))).find(Boolean)
+  const hot = (k.redness ?? 0) >= 2 || (k.itch ?? 0) >= 2 || (k.sting ?? 0) >= 1 || k.spots > 0
+  const rest = t => { for (const p of all) if (!why.has(p.id)) why.set(p.id, t) }
+  const give = (kind, p, text) => { for (const x of all) if (x.id !== p.id && !why.has(x.id)) why.set(x.id, '今晚已經挑了' + p.name + '，一晚只加一項'); return { kind, p, text, why } }
+  if (level === 'repair') { rest('皮膚在刺激狀態，先停'); return used ? { why, head: `今天已經用了${s.product(used.productID)?.name ?? '別項產品'}，還覺得不舒服就用清水洗掉。` } : { why } }
+  const spotted = now.find(u => s.was(u, 'medicine')), spotWhy = spotted ? `今天已經擦了${s.product(spotted.productID)?.name ?? '痘痘藥膏'}，不疊在一起` : null
+  if (used) {
+    const p = s.product(used.productID), name = p?.name ?? '已刪除的產品', kind = done?.stepID, strong = s.wasStrong(used)
+    // 用完才覺得不舒服，就不再叫人繼續用，也不補排別的。
+    const hurt = strong ? level !== 'calm' && level !== 'unknown' : s.was(used, 'device') && hot
+    for (const x of all) if (x.id !== p?.id && !why.has(x.id)) why.set(x.id, `今天已經用了${name}，一天只加一項`)
+    const said = { used: true, strong, why, head: `今天已經用了${name}。` }
+    if (hurt) return { ...said, text: s.was(used, 'device') ? '皮膚有反應，今晚不要再加熱，擦乳液就好。' : '皮膚有反應，先用清水洗掉，今晚擦乳液就好。' }
+    return kind && done.productID === p?.id ? { ...said, kind, p, text: '今晚不再加別的。' } : { ...said, text: '今晚不再加別的。' }
+  }
+  if (level === 'unknown') { rest('回報膚況後才會安排'); return { why } }
+  // 照用的當天是哪一種來算，換一台或換一款也一起計次。
+  const week = kind => s.usages.filter(u => u.day < s.day && u.day >= addDays(s.day, -6) && s.was(u, kind)), count = kind => new Set(week(kind).map(u => u.day)).size
+  const since = kind => { const u = last(s.usages, x => x.day < s.day && s.was(x, kind)); return u ? daysSince(s.day, u.day) : 999 }, sinceMask = since('mask')
+  const need = (k.dryness ?? 0) >= 2 || (k.redness ?? 0) >= 2 || (k.itch ?? 0) >= 1
+  const maskWhy = count('mask') >= RULE.extrasPerWeek ? `這 7 天已經敷了 ${RULE.extrasPerWeek} 次` : sinceMask < (need ? RULE.maskGap : RULE.maskIdleGap) ? (need ? '昨晚敷過，隔一天再敷' : '膚況穩定，不用這麼常敷') : null
+  const mask = () => { const p = !maskWhy && best(s, usable(masks), waterScore(s, k)); return p ? give('mask', p, calmingFirst(k) ? '有泛紅、發癢或痘痘，挑舒緩的面膜。' : need ? '有點乾，敷面膜補水。' : '膚況穩定，敷一次保養。') : null }
+  const last_ = since('device')
+  const deviceWhy = hot ? '有泛紅、刺痛或痘痘，加熱可能更紅' : count('device') >= RULE.extrasPerWeek ? `這 7 天已經用了 ${RULE.extrasPerWeek} 次` : last_ < RULE.deviceGap ? '昨晚用過，隔一天再用' : null
+  const device = () => { const p = !deviceWhy && usable(devices)[0]; return p ? give('device', p, '沒有泛紅和痘痘，可以開溫熱幫助保濕。') : null }
+  const note = (list, t) => { if (t) for (const p of list) if (!why.has(p.id)) why.set(p.id, t) }
+  const strongWhy = level === 'soothe' ? '有點刺激，今晚先不擦' : level === 'dry' ? '太乾了，今晚先補水' : null
+  if (strongWhy) {
+    note([...acids, ...azelaic], strongWhy)
+    note(devices, deviceWhy ?? '有點不穩，先不加熱')
+    const got = mask()
+    if (got) return got
+    note(masks, maskWhy)
+    return { why }
+  }
+  // 膚況平穩：需要時一週最多擦一次酸，剛開始用杜鵑花酸的兩週內不加酸。
+  const started = azelaicStart(s), adapting = started && daysSince(s.day, started) < RULE.azelaicStartDays
+  const needAcid = k.comedones || (k.marks ?? 0) >= 2
+  const acidWhy = spotWhy ? spotWhy : !safety.acidAllowed ? safety.acidBlockers[0] : adapting ? '杜鵑花酸剛開始用，兩週內不加酸' : !needAcid ? '現在沒有明顯粉刺或痘印，不用擦酸' : null
+  if (!acidWhy) { const p = best(s, usable(acids), acidScore(s, k)); if (p) return give('acid', p, k.comedones ? '膚況平穩，而且有粉刺或顆粒感。' : '膚況平穩，而且有痘印。') }
+  note(acids, acidWhy)
+  if ((k.dryness ?? 0) >= 2) { const got = mask(); if (got) return got }
+  for (const p of azelaic) { const t = azelaicBlock(p, s) ?? spotWhy; if (!t) return give('azelaic', p, '膚況平穩，擦杜鵑花酸顧痘痘和痘印。'); note([p], t) }
+  note(devices, deviceWhy)
+  const got = mask() ?? device()
+  if (got) return got
+  note(masks, maskWhy)
+  return { why }
+}
+const FOCUS = {
+  acid: ['acid', '等臉全乾，薄擦在需要的地方，避開眼周、嘴角和破皮處。\n持續刺痛就立刻洗掉。'],
+  azelaic: ['medicine', '等臉全乾，薄擦在長痘和有痘印的地方，再擦乳液。\n剛開始可能有點刺癢，太刺激就洗掉。'],
+  mask: ['mask', '洗臉後敷，照包裝寫的時間拿掉，再擦乳液。\n覺得癢、灼熱或刺痛就拿掉，用清水洗掉。'],
+  device: ['device', '擦完乳液後，用最低溫，避開眼周和痘痘。\n時間照說明書，覺得燙就停。'],
+}
+const FOCUS_RANK = { azelaic: 3, acid: 3, mask: 2, device: 4.2 }
 
 export function buildRoutine(s) {
-  const safety = assess(s), acid = s.plan.acid
+  const safety = assess(s)
   const r = { day: s.day, mode: 'stable', planVersion: s.plan.version, morning: [], evening: [], skipped: [], reasons: [], safety }
   if (safety.care >= CARE.urgent) {
     const water = { id: 'water', category: 'cleanser', productID: null, name: '清水', instruction: '只用微溫的清水輕輕沖洗，不要搓揉。', optional: false }
     return { ...r, mode: 'stop', morning: [water], evening: [water], reasons: ['你回報了需要就醫的狀況，看診前先停用所有保養品。'] }
   }
-  const acidDay = isAcidDay(s), beforeStart = acid ? s.day < acid.earliest : true, tonight = acidDay && safety.acidAllowed
-  const minimal = safety.irritation.length > 0
-  r.mode = minimal || safety.care === CARE.doctor ? 'repair' : tonight ? 'acidNight' : beforeStart ? 'repair' : 'stable'
-  // 正在刺激時，連可省略的步驟也先拿掉。
-  r.morning = resolveSteps(s.plan.morning, 'morning', s, minimal, r.skipped)
-  r.evening = resolveSteps(s.plan.evening, 'evening', s, minimal || tonight, r.skipped)
-  const p = tonight && s.product(acid.productID)
-  if (p) {
-    const at = r.evening.findIndex(i => i.category === 'moisturizer')
-    r.evening.splice(at < 0 ? r.evening.length : at, 0, { id: 'acid', category: 'acid', productID: p.id, name: p.name, instruction: '等臉完全乾，薄擦一層，避開眼周、嘴角和破皮處。\n有持續刺痛就立刻洗掉。', optional: false })
+  const k = skinNow(s), repair = safety.irritation.length > 0 || safety.care === CARE.doctor
+  const worse = worsened(s), red = worse.some(x => x.includes('泛紅') || x.includes('搔癢'))
+  const level = repair ? 'repair' : !k.known ? 'unknown' : k.redness === 3 || k.itch === 2 || k.sting === 1 || red ? 'soothe' : k.dryness === 3 || worse.length ? 'dry' : 'calm'
+  const focus = pickFocus(s, safety, k, level), strong = focus.strong ?? ['acid', 'azelaic'].includes(focus.kind)
+  r.mode = repair ? 'repair' : focus.kind === 'acid' ? 'acidNight' : focus.kind === 'azelaic' ? 'treat' : ['soothe', 'dry'].includes(level) ? 'soothe' : 'stable'
+  // 擦酸和杜鵑花酸那晚，洗臉都改用無酸的。醫師說杜鵑花酸能和含酸潔面同一晚用才例外。
+  const soft = strong && !(focus.kind === 'azelaic' && focus.p.withWash === true), named = focus.kind === 'azelaic' ? '杜鵑花酸' : focus.kind === 'acid' ? '酸' : '刺激性產品'
+  const o = { k, repair, washWhy: `今晚擦${named}，不疊加` }
+  r.morning = resolveSteps(s.plan.morning, 'morning', s, { ...o, noWash: repair }, r.skipped)
+  r.evening = resolveSteps(s.plan.evening, 'evening', s, { ...o, noWash: repair || soft, noSerum: strong ? `今晚擦${named}，精華先省略` : focus.kind === 'mask' ? '今晚用面膜代替' : '' }, r.skipped)
+  const add = (id, p, category, instruction, at, more) => { const i = r.evening.findIndex(x => (x.at ?? rank(x.category)) > at); r.evening.splice(i < 0 ? r.evening.length : i, 0, { id, category, productID: p.id, name: p.name, instruction, optional: !strong || id === 'spot', picked: true, at, ...more }) }
+  if (focus.p) {
+    const [category, how] = FOCUS[focus.kind]
+    add(focus.kind, focus.p, category, how, FOCUS_RANK[focus.kind], { manual: strong })
   }
-  if (minimal) r.reasons.push('今天改成修護模式，因為' + join(safety.irritation) + '。', '先只留清潔、乳液和防曬，減少刺激來源。')
-  else if (safety.care === CARE.doctor) r.reasons.push('今天維持基本修護，建議先給醫師看。')
-  else if (beforeStart && acid) r.reasons.push(`${short(acid.earliest)} 前以修護和觀察為主，所有酸類都暫停。`)
-  if (acidDay && acid && s.day >= acid.earliest && acid.userConfirmed) {
-    if (tonight) r.reasons.push('今天是酸類日，膚況和間隔都符合條件，晚上可以薄擦一次。', '為了減少刺激，今晚不擦精華。')
-    else r.reasons.push('今天原本是酸類日，已取消，因為' + safety.acidReason + '。')
+  // 痘痘局部用的藥膏，只有標明給痘痘用的才會排。
+  for (const p of s.products.filter(x => x.forSpots && !s.isStrong(x) && ready(s, x))) {
+    const t = !k.spots ? '現在沒有回報痘痘' : repair ? '皮膚在刺激狀態，先停' : strong ? `今晚擦${named}，不疊在一起` : p.stopAfterDays && spotRun(s, p.id) >= p.stopAfterDays ? `已經擦了 ${spotRun(s, p.id)} 天，痘痘還在就先停，問醫師或藥師` : null
+    if (t) focus.why.set(p.id, t)
+    else add('spot', p, 'medicine', p.howToUse || '只擦在痘痘上。', 4.5)
   }
-  if (!s.today) r.reasons.push('今天還沒回報膚況，先照最近有效的安全計畫。')
-  if (!r.reasons.length) r.reasons.push('最近沒有刺激反應，照目前的計畫維持。')
+  for (const [id, reason] of focus.why) r.skipped.push({ slot: 'evening', productID: id, name: s.product(id).name, reason })
+  r.level = level
+  if (repair && focus.head) r.reasons.push(focus.head)
+  if (safety.irritation.length) r.reasons.push('因為' + join(safety.irritation) + '，今天先修護。', '只留洗臉、乳液和防曬，穩定後會自動加回來。')
+  else if (repair) r.reasons.push('先維持基本保養，建議給醫師看。')
+  else if (level === 'unknown') r.reasons.push('還沒回報膚況，先排基本的。', '回報後，會從你有的保養品裡挑今晚要加哪一項。')
+  else r.reasons.push(focus.head ?? (focus.p ? `今晚加${focus.p.name}。` : '今晚不用多加，基本保養就好。'), focus.text ?? (level === 'calm' ? '膚況平穩，該用的這幾天都用過了。' : '有點刺激，先讓皮膚休息。'))
+  const washed = s.usages.some(u => u.day === s.day && s.was(u, 'wash'))
+  if (strong && soft && !washed && !repair) r.reasons.push('今晚洗臉改用無酸的，不要再用含酸潔面。')
+  if (washed && s.usages.some(u => u.day === s.day && s.wasStrong(u) && s.product(u.productID)?.withWash !== true)) r.reasons.push('今天刺激性產品和含酸潔面都用了，接下來幾天先只做基本保養。')
+  if (!s.today && level !== 'unknown') r.reasons.push('今天還沒回報，先照最近一次的膚況排。')
+  const y = lastUse(s, u => s.wasStrong(u))
+  if (y && y.day === addDays(s.day, -1) && !repair) r.reasons.push('昨晚擦過刺激性產品，今天防曬要擦足。')
   return r
 }
 
-function resolveSteps(steps, slot, s, dropOptional, skipped) {
-  const out = []
+function resolveSteps(steps, slot, s, o, skipped) {
+  const out = [], { k } = o
+  // 同一段有好幾瓶精華時，只挑一瓶最適合今天的。
+  const serums = steps.filter(st => st.optional && st.category === 'serum').flatMap(st => st.productIDs.slice(0, 1)).map(id => s.product(id)).filter(p => p && ready(s, p)), ticked = id => { const x = s.completions.find(c => c.day === s.day && c.slot === slot && c.stepID === id && c.productID != null); return x && (s.product(x.productID) ?? { id: x.productID, name: x.name ?? '已刪除的產品', gone: true }) }
+  const pick = steps.filter(st => st.category === 'serum').map(st => ticked(st.id)).find(Boolean) ?? best(s, serums, waterScore(s, k))
   for (const step of steps) {
-    const first = step.productIDs[0], name = s.product(first)?.name ?? CATEGORY[step.category]
-    const skip = reason => skipped.push({ slot, productID: first ?? null, name, reason })
-    const item = (productID, n, optional) => out.push({ id: step.id, category: step.category, productID, name: n, instruction: step.instruction, optional })
-    if (step.optional && dropOptional) { skip('今天先省略，減少刺激'); continue }
-    let why = '', ok = null
+    const first = step.productIDs[0], p1 = s.product(first), name = p1?.name ?? CATEGORY[step.category], serum = step.category === 'serum'
+    const skip = (reason, p = p1) => skipped.push({ slot, productID: p?.id ?? null, name: p?.name ?? name, reason })
+    const item = (productID, n, optional, instruction = step.instruction) => out.push({ id: step.id, category: step.category, productID, name: n, instruction, optional })
+    // 已經打卡的就照實留著，不會因為後來改了膚況換成另一瓶。
+    const did = ticked(step.id)
+    if (did) { const acidic = s.usages.some(u => u.day === s.day && u.productID === did.id && s.was(u, 'wash')); item(did.id, did.name, step.optional && !did.gone, o.noWash && acidic ? '已經洗過了，今天不用再洗。\n下次先改用無酸的。' : step.instruction); continue }
+    if (o.repair && (step.optional || !BASIC.includes(stepOf(step.category)))) { skip('今天先省略，減少刺激'); continue }
+    if ((step.optional || serum) && o.noSerum) { skip(o.noSerum); continue }
+    let why = '', ok = null, washed = null
     for (const id of step.productIDs) {
       const p = s.product(id)
       if (!p) continue
+      if (o.noWash && s.isWash(p)) { washed = p; continue }
       const issues = usabilityIssues(p, s)
       if (!issues.length) { ok = p; break }
-      why = issues[0]
+      why ||= issues[0]
     }
-    if (ok) item(ok.id, ok.name, step.optional)
+    if (washed) skip(o.repair ? '含酸，皮膚刺激時先不用' : o.washWhy, washed)
+    if (ok && serum && step.optional && pick && ok.id !== pick.id) { skip(`今天挑了${pick.name}，一次一瓶就好`); continue }
+    if (ok && serum && step.optional && k.known && k.dryness === 0) { skip('今天不乾，可以省一瓶'); continue }
+    if (ok) item(ok.id, ok.name, step.optional, s.isWash(ok) ? '起泡後輕輕帶過，不要停留太久就沖掉。' : step.instruction)
     else if (['cleanser', 'sunscreen'].includes(step.category)) {
       // 清潔和防曬是必要步驟，還沒確認產品時給類別提醒，不指定產品。
       const holder = step.productIDs.map(id => s.product(id)).find(p => p?.isPlaceholder)
@@ -724,6 +851,7 @@ export function newPlan(change, s) {
   // 拿掉的步驟就是計畫裡的酸類時，等於暫停酸類。
   const c = change.action === 'remove_step' && change.productID != null && change.productID === s.plan.acid?.productID ? { action: 'pause_acid' } : change
   const plan = copy(s.plan), changed = []
+  if (plan.acid) plan.acid.minIntervalDays = acidGap(plan.acid)
   plan.id = newID()
   plan.version = nextVersion(s, s.plan.version)
   plan.effectiveDay = s.day
@@ -756,8 +884,8 @@ export function newPlan(change, s) {
       break
     case 'start_acid': {
       const x = set(p ?? s.product(plan.acid?.productID), { status: 'active', pauseReason: '' })
-      plan.acid = { productID: x.id, weekday: plan.acid?.weekday ?? 7, minIntervalDays: c.intervalDays ?? RULE.startAcidInterval, earliest: maxDay(s.day, s.acidEarliest), userConfirmed: true }
-      plan.title = `恢復酸類，至少間隔 ${plan.acid.minIntervalDays} 天`
+      plan.acid = { productID: x.id, weekday: plan.acid?.weekday ?? 7, minIntervalDays: c.intervalDays ?? (plan.acid?.userConfirmed ? plan.acid.minIntervalDays : RULE.startAcidInterval), earliest: maxDay(s.day, s.acidEarliest), userConfirmed: true }
+      plan.title = `${x.name}加入輪替`
       break
     }
     case 'add_product': case 'resume_product': {
@@ -765,7 +893,7 @@ export function newPlan(change, s) {
       plan.title = `加入${x.name}`
       if (isOccasional(x)) break // 面膜和藥膏需要時才用，不放進每天的步驟。
       const put = slot => {
-        const steps = plan[slot], same = BASIC.includes(x.category) && steps.find(st => st.category === x.category)
+        const steps = plan[slot], same = BASIC.includes(stepOf(x.category)) && steps.find(st => st.category === stepOf(x.category))
         if (c.exact && same) same.productIDs = same.productIDs.filter(id => id !== x.id)
         if (steps.some(st => st.productIDs.includes(x.id))) return
         if (same) { same.productIDs.unshift(x.id); return }
@@ -808,6 +936,7 @@ export function withdrawVersion(db, v, s) {
   const plan = { ...copy(old), id: newID(), version: nextVersion(s, 0), effectiveDay: s.day, isActive: true }, now = s.plan.acid
   // 恢復舊計畫不能順便恢復酸類，要重新確認。
   if (plan.acid) {
+    plan.acid.minIntervalDays = acidGap(plan.acid)
     if (now?.userConfirmed !== true || v.change?.action === 'pause_acid') plan.acid.userConfirmed = false
     if (now && plan.acid.minIntervalDays < now.minIntervalDays) plan.acid.minIntervalDays = now.minIntervalDays
   }
@@ -933,7 +1062,7 @@ function ruleRecommendations(s, facts) {
   } else if (acid && s.day >= s.acidEarliest && !safety.irritation.length && safety.care < CARE.doctor && unstable(s) === null && acid.status !== 'adverse') {
     // 3. 穩定後才提出恢復酸類。還沒確認耐受時，先請使用者測試。
     if (!acid.toleranceConfirmed) add(`先確認${acid.name}的耐受`, '最近膚況穩定，可以開始準備。\n以前用過沒有不適，就到產品頁打開「確認耐受」，沒用過就先做 7 天局部測試。', ev('膚況'), 'medium', '測試的位置可能發紅或刺痛。', 7, '測試處刺痛、發紅或脫皮就停止', '測試 7 天沒有不適', { action: 'observe_only' })
-    else add('恢復複合酸，一週最多一次', '最近一週乾燥和泛紅都在 2 級以下，也沒有刺痛，可以考慮低頻率恢復。', ev('膚況'), 'low', '可能乾燥、脫皮或刺痛，白天也更容易曬傷。', 28, '出現傷口、脫皮、刺痛、搔癢或泛紅加重，就立刻停用', '4 週後顆粒感下降，而且乾燥和泛紅沒有加重', { action: 'start_acid', productID: a.productID, intervalDays: RULE.startAcidInterval })
+    else add(`把${acid.name}加入輪替`, '最近一週乾燥和泛紅都在 2 級以下，也沒有刺痛，可以一週用一次。', ev('膚況'), 'low', '可能乾燥、脫皮或刺痛，白天也更容易曬傷。', 28, '出現傷口、脫皮、刺痛、搔癢或泛紅加重，就立刻停用', '4 週後顆粒感下降，而且乾燥和泛紅沒有加重', { action: 'start_acid', productID: a.productID, intervalDays: RULE.startAcidInterval })
   }
   // 4. 執行率太低
   const rate = adherence(s, 14), serum = s.plan.evening.find(x => x.optional)?.productIDs[0]
@@ -944,118 +1073,6 @@ function ruleRecommendations(s, facts) {
   // 6. 還沒確認防曬
   if (!s.products.some(p => p.category === 'sunscreen' && !p.isPlaceholder)) add('先補上防曬產品', '產品庫還沒有確認過的防曬。\n防曬能減少痘印變深，也是恢復酸類的前提。', ev('產品', '防曬'), 'high', '新防曬也可能刺激，先在下顎試用 7 天。', 7, '試用處發紅或發癢就換一款', '試用 7 天沒有不適', { action: 'observe_only' })
   return out
-}
-
-// ---------- 規則回答 ----------
-export const NEEDS_AI = '這個問題要用 AI 才能回答。'
-export function answer(q, s) {
-  const urgent = careMessageFor(q)
-  if (urgent) return { text: urgent, evidence: [] }
-  const facts = buildFacts(s), r = buildRoutine(s), safety = r.safety, tonight = r.evening.some(i => i.category === 'acid')
-  const has = (...w) => w.some(x => q.includes(x)), ev = (...t) => facts.filter(f => t.includes(f.topic)).map(f => f.text).slice(0, 4)
-  const say = (text, evidence) => ({ text, evidence })
-  if (safety.care >= CARE.urgent && has('面膜', '酸', '去角質', '買', '加', '擦', '敷', '用')) return say(safety.careMessage, ev('每日'))
-  if (has('酸', '去角質') && !has('痠') && has('刺痛', '好痛', '很痛', '癢', '灼', '脫皮', '紅', '不舒服', '過敏', '破皮')) return say('先停用酸類，今晚只用溫和清潔和乳液。\n如果還在臉上，先用微溫的清水洗掉，不要搓揉。\n接著到「今日」回報膚況，App 會改成修護模式。\n一直沒有緩解，或開始腫起、起水泡，就去看醫師。', ev('每日', '不良反應'))
-  if (has('為什麼', '怎麼') && has('調整', '改', '取消', '變成')) {
-    const v = last(s.versions)
-    return say(r.reasons.join('\n') + (v ? `\n目前是第 ${v.version} 版計畫，調整原因是：${v.reason}` : ''), ev('每日', '策略'))
-  }
-  if (has('面膜')) {
-    const masks = s.products.filter(p => p.category === 'mask')
-    if (safety.irritation.length) return say('今天先不要敷面膜。\n因為' + join(safety.irritation) + '，現在先減少刺激。', ev('每日'))
-    if (tonight) return say('今晚有安排酸類，先不要敷面膜，減少刺激。\n可以改天再敷。', ev('每日', '策略'))
-    const ok = masks.find(p => !usabilityIssues(p, s).length)
-    if (ok) return say(`可以敷${ok.name}，敷完照常擦乳液。\n一有刺痛就拿下來。`, ev('每日'))
-    return say('先不要敷。\n你的面膜都還沒確認成分或耐受，請先到「保養品」拍下成分表，再做局部測試。', masks.map(p => `${p.name}：${STATUS[p.status]}`))
-  }
-  if (has('酸', '去角質')) {
-    const every = has('每天', '天天', '每晚', '每日') ? '酸類不能每天用。\n' : ''
-    if (tonight) return say(every + '今天的條件符合，晚上可以薄擦一次複合酸。\n避開眼周、嘴角和破皮處，有持續刺痛就洗掉。\n明天要確實防曬。', ev('每日', '策略'))
-    if (!safety.acidAllowed) return say(every + '今天不適合用酸。\n原因是' + safety.acidReason + '。', ev('每日', '不良反應'))
-    const a = s.plan.acid
-    return say(every + `今天先不要用酸。\n計畫安排在${a ? `星期${WEEK[(a.weekday + 6) % 7]}晚上，至少隔 ${a.minIntervalDays} 天` : '計畫的那一天'}，照計畫用就好。`, ev('每日', '策略'))
-  }
-  if (has('買', '需要新', '要不要加')) {
-    let t = safety.irritation.length ? '現在皮膚還在刺激狀態，先不要加新產品。\n' : '目前不急著買新產品。\n'
-    if (!s.products.some(p => p.category === 'sunscreen' && !p.isPlaceholder)) t += '唯一要先補的是防曬，產品庫還沒有確認過的防曬。\n'
-    if (!s.products.some(p => p.category === 'cleanser' && !p.isPlaceholder)) t += '也請補上你正在用的溫和潔膚產品。\n'
-    return say(t + '真的要加時，一次只加一種，先局部測試 7 天。', ev('產品'))
-  }
-  if (has('不適合', '哪個保養品', '哪個產品', '過敏')) {
-    const names = uniq([...s.reactions.filter(x => x.resolvedOn == null).map(x => s.product(x.productID)?.name).filter(Boolean), ...s.products.filter(p => productEffect(p, s).some(c => c.direction === 'worse')).map(p => p.name)])
-    if (!names.length) return say('目前的紀錄看不出哪個產品不適合你。\n要有開始使用前後各 4 天以上的膚況，才能比較。', ev('產品成效', '不良反應'))
-    return say(`比較可疑的是${join(names)}。\n使用後狀況變差，不過這只是時間接近，暫停 14 天觀察才能確認。`, ev('產品成效', '不良反應'))
-  }
-  if (has('飲食', '吃', '喝', '睡', '壓力')) {
-    const o = factorObservations(s), top = o.find(x => x.difference >= 0.4)
-    if (!top) return say(o.length ? '目前看不出哪項飲食或生活習慣和新生痘痘明顯有關。' : '紀錄還不夠判斷。\n飲食或睡眠要和膚況一起記滿 3 週以上，才看得出差別。', [...ev('生活', '飲食', '睡眠'), ...dataGaps(s).filter(g => g.includes('飲食') || g.includes('30 天'))])
-    return say(`可以多觀察${top.name}。\n有這個情況之後的幾天，新生痘痘比較多，但只是同時出現，不代表是原因。\n先繼續記 4 週，不需要完全戒掉。`, ev('生活'))
-  }
-  if (has('上個月', '比較', '有沒有好', '變好', '進步', '改善')) {
-    const w = has('週', '周', '禮拜') ? 7 : 30, now = s.last(w), before = s.last(w, w), c = compareAll(METRICS, now, before, w === 7 ? 4 : 10)
-    if (!c.length) return say(`還不能比較。\n這段時間有 ${now.length} 天紀錄，前一段有 ${before.length} 天，兩邊都要更多紀錄。`, [])
-    const pick = d => c.filter(x => x.direction === d).map(x => METRIC[x.metric]), good = pick('improved'), bad = pick('worse')
-    let t = !good.length && !bad.length ? '整體差不多，沒有明顯變化。' : ''
-    if (good.length) t += `變好的有${join(good)}。\n`
-    if (bad.length) t += `變差的有${join(bad)}。`
-    return say(t, ev('變化', '膚況'))
-  }
-  for (const a of Object.keys(AREA)) {
-    if (!q.includes(AREA[a])) continue
-    const logs = s.last(30), n = logs.filter(l => l.areas.includes(a)).length
-    if (logs.length < 7) return say(`紀錄還不夠找原因。\n最近 30 天只有 ${logs.length} 天紀錄，請先連續記錄兩週。`, ev('位置'))
-    return say(`最近 30 天有紀錄的 ${logs.length} 天裡，${AREA[a]}長痘 ${n} 天。\n目前看不出單一原因，先維持溫和清潔、不擠壓，也留意枕頭套、口罩和手摸臉。\n` + (n >= 15 ? '這個位置反覆長，建議給皮膚科醫師看。' : '再多記 2 到 3 週，比較容易看出規律。'), ev('位置', '生活'))
-  }
-  return say(NEEDS_AI + '\n按「複製給 AI」，貼到你平常用的 AI 就能問。\n這裡可以直接問今天能不能用酸、能不能敷面膜、哪個產品可能不適合，或和上個月比有沒有變好。', [])
-}
-
-// ---------- 給外部 AI 的文字 ----------
-const AI_RULES = `你是個人肌膚管理助理，用台灣繁體中文回答，語氣像平常說話，句子短，句號後換行。
-只能根據「個人紀錄」判斷。引用紀錄時寫出日期或數字的原文，不能自己編數字。
-紀錄不夠就直說不夠，不要猜。沒有填的項目不是零，也不是正常。
-兩件事同時出現不代表是原因，要說「可能有關，還要觀察」。
-不診斷疾病，不建議任何藥物，不叫使用者停用醫師處方，不保證效果。
-安全優先。使用者乾燥敏感，有刺激反應時只能減少，不能加酸或加新產品。
-不要求完全不吃某類食物。
-不建議斷食超過 16 小時，不建議一天吃少於 1200 大卡，也不評論使用者的身材。
-每項建議都要寫原因、依據哪些紀錄、可信度、可能風險、觀察幾天、什麼情況要停止、怎樣算有效。`
-
-/** 使用者關掉「附上膚況摘要」時用這個，只有規則和公開知識。 */
-export function promptWithoutRecords(question, s, sources = []) {
-  const hits = matchKnowledge(question, sources, 4), noAcid = !assess(s).acidAllowed
-  return [AI_RULES, `今天是 ${s.day}。`, '使用者沒有提供膚況紀錄。一般保養問題直接回答，需要紀錄才能判斷時才說明。', noAcid ? '安全規則的結論，不能違反：今天不適合用酸。' : '', ...hits.map(k => `- ${k.publisher}：${k.summary.replaceAll('\n', '')}`)].filter(Boolean).join('\n')
-}
-
-/** 藥膏名稱可能透露處方，送給 AI 前先換掉。 */
-const medicineNames = s => s.products.filter(p => p.category === 'medicine').flatMap(p => [p.name, p.englishName]).filter(Boolean)
-export const withoutMedicine = (t, s) => medicineNames(s).reduce((x, n) => x.replaceAll(n, '一種藥膏'), t)
-
-/** 不含處方、藥膏、懷孕狀況、備註和照片。 */
-export function promptForAI(question, s, sources = []) {
-  const safety = assess(s), rule = answer(question, s), acid = s.plan.acid, hits = matchKnowledge(question, sources, 4), gaps = dataGaps(s)
-  const names = medicineNames(s), parts = [AI_RULES, `今天是 ${s.day}。`, `個人特質：${join(s.profile.traits)}`, `目前計畫：第 ${s.plan.version} 版，${s.plan.title}`, '酸類：' + (acid?.userConfirmed ? `已恢復，至少間隔 ${acid.minIntervalDays} 天` : '暫停中')]
-  if (!rule.text.startsWith(NEEDS_AI)) parts.push('安全規則的結論，不能違反：' + rule.text.replaceAll('\n', ''))
-  if (safety.irritation.length) parts.push('安全規則已判定刺激中：' + join(safety.irritation))
-  if (gaps.length) parts.push('資料缺口：' + join(gaps))
-  parts.push('\n個人紀錄：', ...buildFacts(s).filter(f => !names.some(n => f.text.includes(n))).map(f => `- ${f.text}`))
-  if (hits.length) parts.push('\n可信來源摘要：', ...hits.map(k => `- ${k.publisher}：${k.summary.replaceAll('\n', '')}`))
-  parts.push(`\n使用者的問題：${question}`, '先回答結論，再說明根據哪些紀錄。')
-  const own = parts.splice(-2) // 使用者自己打的問題照原文送。
-  return withoutPrivateNotes([withoutMedicine(parts.join('\n'), s), ...own].join('\n'))
-}
-
-const TOPIC_KEYS = { aha: ['酸', '果酸', '杏仁'], bha: ['水楊酸', '複合酸', '粉刺'], exfoliation: ['去角質', '疊加', '酸'], sunscreen: ['防曬', '曬'], diet: ['飲食', '吃', '甜', '牛奶', '含糖', '升糖'], dairy: ['牛奶', '乳製品'], whey: ['乳清'], sleep: ['睡', '壓力', '熬夜'], ceramide: ['神經醯胺', '乾', '屏障', '保濕'], niacinamide: ['菸鹼'], pih: ['痘印', '咖啡色'], pie: ['痘印', '紅印'], exosome: ['外泌體', '外泌'], 'patch-test': ['新產品', '局部測試', '面膜', '試用'], timeline: ['多久', '改善', '有效'], cleanser: ['洗臉', '清潔'], picking: ['擠', '摳'], aftercare: ['清粉刺', '療程', '美容'], pregnancy: ['懷孕', '備孕', '哺乳'], 'see-doctor': ['醫師', '看醫生', '發炎'] }
-export function matchKnowledge(text, sources, limit) {
-  const hit = Object.keys(TOPIC_KEYS).filter(k => TOPIC_KEYS[k].some(w => text.includes(w)))
-  return sources.filter(k => k.verified).map(k => [k, k.tags.filter(t => hit.includes(t)).length]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, limit).map(x => x[0])
-}
-
-/** 檢查貼回來的 AI 文字。reason 有值代表不能存。 */
-export function checkPasted(text, s) {
-  const why = textViolation(text)
-  if (why) return `這段內容${why}，不符合安全規則，所以沒有存。`
-  if (acidContradiction(text, s)) return '這段內容叫你用酸，和今天的安全計畫不一致，所以沒有存。'
-  return null
 }
 
 // ---------- CSV ----------

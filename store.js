@@ -1,7 +1,7 @@
 // 資料存在這支手機的瀏覽器資料庫。這個檔案沒有任何連網程式。
 import { newID, nowStamp, localDay } from './core.js'
 
-const DB = 'skin-assistant', KEYS = ['products', 'ingredients', 'plans', 'logs', 'usages', 'completions', 'reactions', 'diets', 'sleeps', 'lifestyles', 'versions', 'photos', 'photoAnalyses', 'analyses', 'chat', 'copies', 'weights', 'fasts', 'foodDays', 'tipDone']
+const DB = 'skin-assistant', KEYS = ['products', 'ingredients', 'plans', 'logs', 'usages', 'completions', 'reactions', 'diets', 'sleeps', 'lifestyles', 'versions', 'photos', 'photoAnalyses', 'analyses', 'chat', 'copies', 'weights', 'fasts', 'foodDays', 'tipDone', 'careDays']
 const MAGIC = new TextEncoder().encode('SKINWEB1'), ROUNDS = 600000
 
 export const emptyDB = () => ({ format: 1, profile: null, settings: { onboarded: false }, ...Object.fromEntries(KEYS.map(k => [k, []])) })

@@ -1,5 +1,5 @@
 // 連到 Google Gemini。只有使用者貼上金鑰並同意後才會呼叫。
-// 這裡只負責傳送和整理回答，安全規則在 core.js，回答要再檢查過才會顯示。
+// 只做三件事：估餐點熱量、查成分、讀包裝。不送膚況、體重和照片以外的內容。
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/'
 // 用不寫死版本的名稱，Google 換新版時不用改程式。
 const SMART = 'gemini-flash-latest', LIGHT = 'gemini-flash-lite-latest'
@@ -7,17 +7,36 @@ const SITES = ['incidecoder.com', 'inkeedecoder.com']
 
 class AIError extends Error { constructor(kind, text) { super(text); this.kind = kind } }
 const fail = {
-  offline: () => new AIError('offline', '現在連不上 Gemini。\n請檢查網路，再試一次。'),
-  key: () => new AIError('key', '金鑰不能用。\n請到「我的」的「AI 設定」重新貼上。'),
+  offline: () => new AIError('offline', '手機現在沒有網路。\n連上網路後再試一次。'),
+  dropped: () => new AIError('offline', '連線中斷，試了三次都沒成功。\n請確認網路，再按一次。'),
+  key: () => new AIError('key', '金鑰不能用。\n請到「設定」的「自動估熱量」重新貼上。'),
   quota: () => new AIError('quota', '免費次數暫時用完了。\n請過幾分鐘再試，還是不行就等明天。'),
   busy: () => new AIError('busy', 'Gemini 現在很忙。\n請過一會兒再試。'),
+  slow: () => new AIError('busy', '等太久了，Google 還沒回答。\n請過一會兒再按一次。'),
   blocked: () => new AIError('blocked', 'Google 不讓 AI 抄這項產品的成分網頁。\n請改用「拍成分表」，也會比網站準。'),
   empty: () => new AIError('empty', 'Gemini 這次沒有回答。\n請換個說法再試一次。'),
 }
+const wait = ms => new Promise(ok => setTimeout(ok, ms)), page = globalThis.document
+/** 畫面在背景時先等，回到前景再送，免得被手機切斷。 */
+const visible = () => (page?.visibilityState !== 'hidden' ? null : new Promise(ok => { const see = () => { if (page.visibilityState !== 'hidden') { page.removeEventListener('visibilitychange', see); ok(wait(600)) } }; page.addEventListener('visibilitychange', see) }))
+/** 送出並讀完回答。iPhone 切換 App 時會斷線，所以斷了自動再試兩次。 */
+async function send(url, options, ms) {
+  for (let n = 0; ; n++) {
+    await visible()
+    const stop = new AbortController()
+    let late = false
+    const timer = setTimeout(() => { late = true; stop.abort() }, ms)
+    try { const r = await fetch(url, { ...options, signal: stop.signal }), text = await r.text(); return { status: r.status, ok: r.ok, text } } catch {
+      if (late) throw fail.slow()
+      if (n >= 2) throw globalThis.navigator?.onLine === false ? fail.offline() : fail.dropped()
+    } finally { clearTimeout(timer) }
+    await wait(800 * (n + 1))
+  }
+}
 async function post(key, model, body, ms) {
-  let r
-  try { r = await fetch(`${BASE}models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) }) } catch (e) { throw e?.name === 'TimeoutError' ? fail.busy() : fail.offline() }
-  const j = await r.json().catch(() => ({}))
+  const r = await send(`${BASE}models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) }, ms)
+  let j = {}
+  try { j = JSON.parse(r.text) } catch { /* 不是資料就當成沒有內容 */ }
   if (r.status === 401 || r.status === 403 || (r.status === 400 && /api key/i.test(j.error?.message ?? ''))) throw fail.key()
   if (r.status === 429) throw fail.quota()
   if (!r.ok) throw fail.busy()
@@ -47,39 +66,16 @@ const user = (...parts) => [{ role: 'user', parts: parts.map(p => (typeof p === 
 const str = (v, max = 80) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
 const list = v => (Array.isArray(v) ? v.map(x => str(x, 160)).filter(x => /\p{L}/u.test(x)).slice(0, 150) : [])
 const S = { type: 'string' }, obj = (properties, required) => ({ type: 'object', properties, required })
-const KINDS = ['cleanser', 'acidCleanser', 'toner', 'serum', 'moisturizer', 'sunscreen', 'acid', 'exfoliant', 'mask', 'medicine', 'other']
+const KINDS = ['cleanser', 'acidCleanser', 'toner', 'serum', 'moisturizer', 'sunscreen', 'acid', 'exfoliant', 'mask', 'medicine', 'device', 'other']
 const KIND = { type: 'string', enum: KINDS }
 const kind = v => (KINDS.includes(v) ? v : 'other')
 
 /** 確認金鑰能用。不會送出任何個人內容。 */
 export async function checkKey(key) {
-  let r
-  try { r = await fetch(`${BASE}models/${LIGHT}`, { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(12000) }) } catch { throw fail.offline() }
+  const r = await send(`${BASE}models/${LIGHT}`, { headers: { 'x-goog-api-key': key } }, 12000)
   if (r.ok) return
   if (r.status === 429) throw fail.quota()
   throw r.status >= 500 ? fail.busy() : new AIError('key', '這組金鑰不能用。\n請確認有完整複製，新申請的要等一分鐘。')
-}
-
-/** 看懂使用者要做什麼：聊天、加產品，或把產品排進早晚保養。 */
-export async function think(key, { prompt, products, history }) {
-  const system = `${prompt}
-
-你還能做兩件事，請用 intent 表示：
-add_products：使用者要新增保養品，或告訴你自己有、買了、在用哪些產品。products 列出每一項，最多 4 項。
-name_zh 是中文品名，含品牌。name_en 是官方英文品名，含品牌，不確定就留空。
-已經在清單裡的產品，existing_id 填清單的編號。
-add_to_routine：使用者要把清單裡已有的產品排進早晨或晚間保養。product_id 填清單的編號，slot 填 morning、evening 或 both。
-其他都是 chat。只問產品好不好、適不適合，也是 chat。
-一般問題用 2 到 6 句回答。只有建議調整保養時，才寫依據、風險和停止條件。
-reply 用純文字，不用星號和井字號，不要說已經加入，也不要自己寫出成分表。
-使用者的產品清單：
-${products.map(p => `${p.id}：${p.name}`).join('\n')}`
-  const schema = obj({ intent: { type: 'string', enum: ['chat', 'add_products', 'add_to_routine'] }, reply: S, products: { type: 'array', items: obj({ name_zh: S, name_en: S, category: KIND, existing_id: S }, ['name_zh', 'name_en', 'category']) }, product_id: S, slot: { type: 'string', enum: ['morning', 'evening', 'both'] } }, ['intent', 'reply'])
-  const { data } = await ask(key, [[SMART, 10000], [LIGHT, 20000], [LIGHT, 20000]], { systemInstruction: { parts: [{ text: system }] }, contents: history.map(m => ({ role: m.fromUser ? 'user' : 'model', parts: [{ text: m.text }] })) }, schema)
-  return {
-    intent: data.intent, reply: (typeof data.reply === 'string' ? data.reply : '').replace(/\*\*|^#+\s*/gm, '').trim().slice(0, 3000), slot: data.slot, productID: str(data.product_id),
-    products: (Array.isArray(data.products) ? data.products : []).slice(0, 4).map(p => ({ name: str(p.name_zh) || str(p.name_en), english: str(p.name_en), category: kind(p.category), existing: str(p.existing_id) })).filter(p => p.name),
-  }
 }
 
 const read = (key, url, text, schema) => ask(key, [[LIGHT, 35000], [LIGHT, 35000]], { contents: user(`${text}\n網址：${url}`), tools: [{ url_context: {} }] }, schema).then(r => (r.pages.some(p => p.urlRetrievalStatus === 'URL_RETRIEVAL_STATUS_SUCCESS') ? r.data : null))
